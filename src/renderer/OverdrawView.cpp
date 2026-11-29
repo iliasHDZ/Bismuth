@@ -1,8 +1,14 @@
 #include "OverdrawView.hpp"
 #include "Geode/cocos/CCDirector.h"
 #include "Geode/cocos/base_nodes/CCNode.h"
+#include <Geode/platform/cplatform.h>
+#ifdef GEODE_IS_ANDROID
+#include "Geode/cocos/platform/android/CCEGLView.h"
+#include "Geode/cocos/platform/android/CCGL.h"
+#else
 #include "Geode/cocos/platform/win32/CCEGLView.h"
 #include "Geode/cocos/platform/win32/CCGL.h"
+#endif
 #include "Geode/modify/Modify.hpp"
 #include "HotKey.hpp"
 #include "Renderer.hpp"
@@ -73,7 +79,13 @@ void OverdrawView::draw() {
     glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
     // glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
+#ifdef GEODE_IS_ANDROID
+    // getWindowedSize only exists on Windows; the frame size is the
+    // equivalent pixel size on Android (used for glReadPixels).
+    auto currentSize = CCDirector::get()->getOpenGLView()->getFrameSize();
+#else
     auto currentSize = CCDirector::get()->getOpenGLView()->getWindowedSize();
+#endif
     stencilBuffer.resize((usize)currentSize.width * (usize)currentSize.height);
 
     storeVAO();
