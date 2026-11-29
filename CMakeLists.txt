@@ -50,6 +50,13 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(glm glslang OpenCL-Headers)
 
 target_link_libraries(${PROJECT_NAME} glm::glm glslang::glslang OpenCL::Headers)
+
+# Android: the EGL paths in src/gl.cpp, src/common.cpp and src/cl.cpp use
+# eglGetProcAddress / eglGetCurrentContext / eglGetCurrentDisplay.
+if (ANDROID)
+    target_link_libraries(${PROJECT_NAME} EGL)
+endif()
+
 target_include_directories(${PROJECT_NAME} PRIVATE src)
 
 # Other Geode stuff
