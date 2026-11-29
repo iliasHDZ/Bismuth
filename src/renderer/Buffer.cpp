@@ -1,109 +1,142 @@
-#include "Buffer.hpp"
+#include "Geode/cocos/CCDirector.h"
 #include <Geode/platform/cplatform.h>
-#include <cstring>
+#ifdef GEODE_IS_ANDROID
+#include "Geode/cocos/platform/android/CCGL.h"
+#else
+#include "Geode/cocos/platform/win32/CCGL.h"
+#endif
+#include "Renderer.hpp"
+#include <Geode/binding/Standalones.hpp>
+#include <cstddef>
 
 using namespace geode::prelude;
 
-Buffer::~Buffer() {
-    if (shouldMap) {
-        bindAs(GL_ARRAY_BUFFER);
-        glUnmapBuffer(GL_ARRAY_BUFFER);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-    } else
-        delete[] mappedData;
-    glDeleteBuffers(1, &id);
+DifferenceMode::~DifferenceMode() {
+    destroyFramebuffers();
 }
 
-void Buffer::read(void* data, usize size, usize offset) {
-    assert(data != nullptr);
-    assert((offset + size) <= this->size);
-
-    i32 previouslyBoundBuffer;
-    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &previouslyBoundBuffer);
-
-    glBindBuffer(GL_ARRAY_BUFFER, id);
+void DifferenceMode::drawSceneHook() {
 #ifdef GEODE_IS_ANDROID
-    // OpenGL ES has no glGetBufferSubData; read back through a mapped
-    // range instead. (Buffer::read has no callers today, but it must
-    // still compile on Android.)
-    void* mapped = glMapBufferRange(GL_ARRAY_BUFFER, (GLintptr)offset, (GLsizeiptr)size, GL_MAP_READ_BIT);
-    if (mapped)
-        std::memcpy(data, mapped, size);
-    glUnmapBuffer(GL_ARRAY_BUFFER);
+    // getWindowedSize only exists on Windows; the frame size is the
+    // equivalent pixel size on Android (used to size framebuffers).
+    auto currentSize = CCDirector::get()->getOpenGLView()->getFrameSize();
 #else
-    glGetBufferSubData(GL_ARRAY_BUFFER, offset, size, data);
+    auto currentSize = CCDirector::get()->getOpenGLView()->getWindowedSize();
 #endif
 
-    glBindBuffer(GL_ARRAY_BUFFER, previouslyBoundBuffer);
-}
-
-void Buffer::write(void* data, usize size, usize offset) {
-    assert(data != nullptr);
-    assert((offset + size) <= this->size);
-
-    i32 previouslyBoundBuffer;
-    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &previouslyBoundBuffer);
-
-    glBindBuffer(GL_ARRAY_BUFFER, id);
-    glBufferSubData(GL_ARRAY_BUFFER, offset, size, data);
-
-    glBindBuffer(GL_ARRAY_BUFFER, previouslyBoundBuffer);
-}
-
-void* Buffer::map(i32 type) {
-    if (mappedData) return nullptr;
-
-    if (shouldMap) {
-        bindAs(GL_ARRAY_BUFFER);
-        mappedData = (u8*)glMapBuffer(GL_ARRAY_BUFFER, type);
-    } else {
-        mappedData = new u8[size];
+    if (lastSize != currentSize) {
+        prepare(currentSize.width, currentSize.height);
+        lastSize = currentSize;
     }
-    return mappedData;
+
+    bool prevEnabled = renderer.isEnabled();
+
+    renderer.setEnabled(false);
+    glBindFramebuffer(GL_FRAMEBUFFER, vanillaFramebuffer);
+    glClear(GL_COLOR_BUFFER_BIT);
+    kmGLPushMatrix();
+    CCDirector::get()->getRunningScene()->visit();
+    kmGLPopMatrix();
+
+    if (!Renderer::get())
+        return;
+    
+    renderer.setEnabled(true);
+    glBindFramebuffer(GL_FRAMEBUFFER, bismuthFramebuffer);
+    glClear(GL_COLOR_BUFFER_BIT);
+    kmGLPushMatrix();
+    CCDirector::get()->getRunningScene()->visit();
+    kmGLPopMatrix();
+
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+    if (!Renderer::get())
+        return;
+
+    storeVAO();
+
+    shader->use();
+    shader->setTexture(shader->location("u_vanillaFrame"), 0, vanillaTexture);
+    shader->setTexture(shader->location("u_bismuthFrame"), 1, bismuthTexture);
+    shader->setFloat("u_intensity", intensity);
+    shader->setFloat("u_backdropIntensity", backdropIntensity);
+
+    ccGLBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    drawFullscreenQuad();
+
+    restoreVAO();
+
+    CCDirector::get()->getOpenGLView()->swapBuffers();
 }
 
-void Buffer::unmap() {
-    if (!mappedData) return;
+static u32 createFramebufferTexture(u32 width, u32 height) {
+    u32 texture;
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_MIRRORED_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_MIRRORED_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    return texture;
+}
 
-    if (shouldMap) {
-        bindAs(GL_ARRAY_BUFFER);
-        glUnmapBuffer(GL_ARRAY_BUFFER);
-    } else {
-        delete[] mappedData;
+static u32 createColorFramebuffer(u32 colorTextureAttachment) {
+    u32 fb;
+    glGenFramebuffers(1, &fb);
+    glBindFramebuffer(GL_FRAMEBUFFER, fb);
+    glBindTexture(GL_TEXTURE_2D, colorTextureAttachment);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTextureAttachment, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    return fb;
+}
+
+void DifferenceMode::prepare(u32 width, u32 height) {
+    destroyFramebuffers();
+
+    vanillaTexture     = createFramebufferTexture(width, height);
+    vanillaFramebuffer = createColorFramebuffer(vanillaTexture);
+    bismuthTexture     = createFramebufferTexture(width, height);
+    bismuthFramebuffer = createColorFramebuffer(bismuthTexture);
+
+    if (!shader)
+        shader = Shader::create("fullscreen.vert", "differenceMode.frag");
+}
+
+void DifferenceMode::destroyFramebuffers() {
+    if (vanillaFramebuffer) glDeleteFramebuffers(1, &vanillaFramebuffer);
+    if (bismuthFramebuffer) glDeleteFramebuffers(1, &bismuthFramebuffer);
+    if (vanillaTexture) glDeleteTextures(1, &vanillaTexture);
+    if (bismuthTexture) glDeleteTextures(1, &bismuthTexture);
+    vanillaFramebuffer = 0;
+    bismuthFramebuffer = 0;
+    vanillaTexture = 0;
+    bismuthTexture = 0;
+}
+
+#include <Geode/modify/CCDirector.hpp>
+class $modify(DifferenceModeCCDirector, CCDirector) {
+    void drawScene() {
+        DifferenceMode* diffMode = nullptr;
+        auto renderer = Renderer::get();
+        if (renderer)
+            diffMode = renderer->getDifferenceMode();
+
+        if (!diffMode) {
+            CCDirector::drawScene();
+            return;
+        }
+
+        calculateDeltaTime();
+        if (!m_bPaused)
+            m_pScheduler->update(m_fDeltaTime);
+        if (m_pNextScene)
+            setNextScene();
+        m_uTotalFrames++;
+
+        auto oldDT = m_fDeltaTime;
+        m_fDeltaTime = 0.0f;
+        diffMode->drawSceneHook();
+        m_fDeltaTime = oldDT;
     }
-    mappedData = nullptr;
-}
-
-void Buffer::flush(usize offset, usize size) {
-    if (!mappedData) return;
-
-    if (shouldMap) {
-        bindAs(GL_ARRAY_BUFFER);
-        glFlushMappedBufferRange(GL_ARRAY_BUFFER, offset, size);
-    } else {
-        write(mappedData + offset, size, offset);
-    }
-}
-
-UPtr<Buffer> Buffer::create(const char* name, usize size, GLenum usage) {
-    u32 buffer;
-    glGenBuffers(1, &buffer);
-
-    glObjectLabel(GL_BUFFER, buffer, strlen(name), name);
-
-    i32 previouslyBoundBuffer;
-    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &previouslyBoundBuffer);
-
-    glBindBuffer(GL_ARRAY_BUFFER, buffer);
-    glBufferData(GL_ARRAY_BUFFER, size, NULL, usage);
-
-    glBindBuffer(GL_ARRAY_BUFFER, previouslyBoundBuffer);
-
-    auto ret = std::make_unique<Buffer>();
-    ret->name = name;
-    ret->id = buffer;
-    ret->size = size;
-    ret->shouldMap = false;//Mod::get()->getSettingValue<bool>("use_mapped_buffers");
-
-    return ret;
-}
+};
