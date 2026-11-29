@@ -61,7 +61,7 @@ void processSprite(uint preCulledSpriteIndex) {
         objectLocalTransform = state.localTransform;
 
     if (object.rotationSpeed != 0.0) // TODO: Just supply rotation speed in radians instead
-        objectLocalTransform = rotationMatrix(-object.rotationSpeed * u_timer / 180 * PI) * objectLocalTransform;
+        objectLocalTransform = rotationMatrix(-object.rotationSpeed * u_timer / 180.0 * PI) * objectLocalTransform;
 
     if ((objectFlags & OBJECT_FLAG_USES_AUDIO_SCALE) != 0)
         objectLocalTransform = scaleMatrix(vec2(calculateAudioScale())) * objectLocalTransform;

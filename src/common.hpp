@@ -100,6 +100,10 @@ inline bool isIntelGPU() {
     return vendor == "Intel" && !renderer.starts_with("Mesa");
 }
 
+inline bool isQualcommGPU() {
+    return strcmp((const char*)glGetString(GL_VENDOR), "Qualcomm") == 0;
+}
+
 bool isOpenGLAtLeastVersion(u32 major, u32 minor);
 
 void glObjectLabel(GLenum id, GLuint name, GLsizei length, const char* label);

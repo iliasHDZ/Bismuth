@@ -135,6 +135,7 @@ public:
 
 public:
     float audioScale;
+    float gameTimer = 0.0;
 
 private:
     PlayLayer* layer;
@@ -184,8 +185,6 @@ private:
 
     bool differenceModeEnabled = false;
     DifferenceMode differenceMode;
-
-    float gameTimer = 0.0;
 
     i64 renderedGameObjectCount;
 };

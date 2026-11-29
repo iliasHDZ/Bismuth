@@ -113,7 +113,7 @@ bool Renderer::init(PlayLayer* layer, CCArray* levelObjects) {
         DEBUG_LOG("- {}, id: {}", (void*)object, object->m_objectID);
         DEBUG_LOG("  - rotation: {}, {}", object->m_startRotationX, object->m_startRotationY);
         DEBUG_LOG("  - scale: {}, {}", object->m_startScaleX, object->m_startScaleY);
-        DEBUG_LOG("  - flip: {}, {}", object->m_startFlipX, object->m_startFlipX);
+        DEBUG_LOG("  - flip: {}, {}", object->m_startFlipX, object->m_startFlipY);
         DEBUG_LOG("  - zlayer: {}", zLayerAsString(object->getObjectZLayer()));
         DEBUG_LOG("  - zorder: {}", object->getObjectZOrder());
         DEBUG_LOG("  - blending: {}", object->m_baseOrDetailBlending);
@@ -137,6 +137,8 @@ bool Renderer::init(PlayLayer* layer, CCArray* levelObjects) {
         DEBUG_LOG("  - m_customAudioScale: {}", object->m_customAudioScale);
         DEBUG_LOG("  - m_minAudioScale: {}", object->m_minAudioScale);
         DEBUG_LOG("  - m_maxAudioScale: {}", object->m_maxAudioScale);
+        if (object->getHasRotateAction())
+            DEBUG_LOG("  - m_rotationAnimationSpeed: {}", ((EnhancedGameObject*)object)->m_rotationAnimationSpeed);
         DEBUG_LOG("  - childCount: {}", object->getChildrenCount());
         if (object->m_baseColor && object->m_baseColor->m_usesHSV)
             DEBUG_LOG("  - baseHSV: {} {} {} {} {}", object->m_baseColor->m_hsv.h, object->m_baseColor->m_hsv.s, object->m_baseColor->m_hsv.v, object->m_baseColor->m_hsv.absoluteSaturation, object->m_baseColor->m_hsv.absoluteBrightness);
@@ -156,6 +158,9 @@ bool Renderer::init(PlayLayer* layer, CCArray* levelObjects) {
 
         if (object == layer->m_endPortal)
             continue;
+
+        if (object->getHasRotateAction())
+            ((EnhancedGameObject*)object)->updateRotateAction(0.0f);
 
         sorter.addGameObject(object);
     }
@@ -372,7 +377,12 @@ void Renderer::generateObjectInfoBuffer(std::vector<GameObject*>& objects) {
         if (object->getHasRotateAction() && !((EnhancedGameObject*)object)->m_disableRotation) {
             auto rotatingObject = (EnhancedGameObject*)object;
 
-            objectInfo->rotationSpeed = rotatingObject->m_rotationDelta; // 'rotationDelta' is incorrect naming
+            float flipRotation = (object->m_startFlipX ? -1.0f : 1.0f) *
+                                 (object->m_startFlipY ? -1.0f : 1.0f) *
+                                 glm::sign(object->m_startScaleX) *
+                                 glm::sign(object->m_startScaleY);
+
+            objectInfo->rotationSpeed = flipRotation * rotatingObject->m_rotationDelta; // 'rotationDelta' is incorrect naming
         } else
             objectInfo->rotationSpeed = 0.0;
 

@@ -87,6 +87,9 @@ class $modify(MyPlayLayer, PlayLayer) {
 
     void updateVisibility(float dt) {
         auto renderer = Renderer::get();
+        if (renderer)
+            renderer->update(dt);
+
         if (renderer && renderer->useOptimizations()) {
             ((decomp_PlayLayer*)this)->optimized_updateVisibility(dt);
             return;
@@ -173,10 +176,6 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
 */
 
         GJBaseGameLayer::update(dt);
-
-        auto renderer = Renderer::get();
-        if (renderer)
-            renderer->update(dt);
     }
 
     void processMoveActions() {
@@ -462,5 +461,18 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
             }
         }
         return ret;
+    }
+};
+
+#include <Geode/modify/EnhancedGameObject.hpp>
+class $modify(MyEnhancedGameObject, EnhancedGameObject) {
+    void updateRotateAction(float dt) {
+        auto renderer = Renderer::get();
+        if (renderer) {
+            m_rotationAnimationSpeed = renderer->gameTimer;
+            dt = 0;
+        }
+
+        EnhancedGameObject::updateRotateAction(dt);
     }
 };
