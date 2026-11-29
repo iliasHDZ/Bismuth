@@ -61,7 +61,7 @@ void processSprite(uint preCulledSpriteIndex) {
         objectLocalTransform = state.localTransform;
 
     if (object.rotationSpeed != 0.0) // TODO: Just supply rotation speed in radians instead
-        objectLocalTransform = rotationMatrix(-object.rotationSpeed * u_timer / 180 * PI) * objectLocalTransform;
+        objectLocalTransform = rotationMatrix(-object.rotationSpeed * u_timer / 180.0 * PI) * objectLocalTransform;
 
     if ((objectFlags & OBJECT_FLAG_USES_AUDIO_SCALE) != 0)
         objectLocalTransform = scaleMatrix(vec2(calculateAudioScale())) * objectLocalTransform;
@@ -123,13 +123,17 @@ void processSprite(uint preCulledSpriteIndex) {
     if (spriteType == SPRITE_TYPE_GLOW) {
         if ((objectFlags & OBJECT_FLAG_HAS_STATIC_GLOW_COLOR) != 0)
             color = vec4(unpackUnorm4x8(object.staticGlowColor).rgb, color.a);
-        else if ((objectFlags & OBJECT_FLAG_SPECIAL_GLOW_COLOR) != 0)
-            color = vec4(u_specialLightBGColor, color.a);
+        else if ((objectFlags & OBJECT_FLAG_SPECIAL_GLOW_COLOR) != 0) {
+            if ((objectFlags & OBJECT_FLAG_IS_GLOW_COLOR_LBG) != 0)
+                color = vec4(getColorChannelColor(COLOR_CHANNEL_LBG).rgb, color.a);
+            else
+                color = vec4(u_specialLightBGColor, color.a);
+        }
 
         color.a *= glowOpacity;
     }
 
-    if (spriteType == SPRITE_TYPE_BASE && (objectFlags & OBJECT_FLAG_HAS_BASE_HSV) != 0) {
+    if ((spriteType == SPRITE_TYPE_BASE || spriteType == SPRITE_TYPE_GLOW) && (objectFlags & OBJECT_FLAG_HAS_BASE_HSV) != 0) {
         color = applyHSV(object.baseHSV, color);
     } else if (spriteType == SPRITE_TYPE_DETAIL && (objectFlags & OBJECT_FLAG_HAS_DETAIL_HSV) != 0) {
         color = applyHSV(object.detailHSV, color);

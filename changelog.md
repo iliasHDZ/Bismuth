@@ -1,3 +1,8 @@
+## 1.0.4-alpha
+- Fixed glow LBG and glow not being affected by HSV
+- Fixed blending objects sometimes being incorrectly layered
+- Fixed bugs with rotating objects
+
 ## 1.0.3-alpha
 - Fixed invisible object not having perfect opacity
 

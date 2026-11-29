@@ -144,7 +144,7 @@ void ObjectBatch::addSprite(
     } else {
         ConvexList* spriteMesh = SpriteMeshDictionary::getSpriteMeshForSprite(sprite);
 
-        if (spriteMesh) {
+        if (spriteMesh && enableSpriteMeshes) {
             writeSpriteMeshFromConvexList(*spriteMesh);
         } else {
             writeSpriteVertex({ 0, 0 });

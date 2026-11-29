@@ -1,4 +1,5 @@
 {
+
   "geode": "6.0.0",
   "gd": {
     "win": "2.2091",
@@ -63,4 +64,72 @@
       "description": "Disables the pulsing of objects that pulse to the song"
     }
   }
+=======
+	"geode": "6.0.0",
+	"gd": {
+		"win": "2.2091"
+	},
+	"id": "iliashdz.bismuth",
+	"name": "Bismuth (experimental)",
+	"version": "v1.0.4-alpha",
+	"developer": "IliasHDZ",
+	"description": "Rendering optimization mod",
+	"dependencies": {
+		"geode.node-ids": ">=v1.20.0"
+	},
+	"incompatibilities": {
+		"kevadroz.practicecheckpointpermanence": { "breaking": true, "version": "1.0.0" }
+	},
+	"tags": [
+		"performance",
+		"utility"
+	],
+	"links": {
+		"source": "https://github.com/IliasHDZ/Bismuth",
+		"community": "https://discord.gg/B6H6ZVJx9C"
+	},
+	"resources": {
+		"files": [
+			"resources/shaders/*.vert",
+			"resources/shaders/*.frag",
+			"resources/shaders/*.comp",
+			"resources/shaders/*.h",
+			"resources/shaders/headers/*.h",
+			"resources/*.json"
+		]
+	},
+	"settings": {
+		"enabled": {
+			"name": "Bismuth enabled",
+			"type": "bool",
+			"default": true
+		},
+		"gpu_core_count": {
+			"name": "GPU core count",
+			"type": "int",
+			"default": 0,
+			"max": 20000,
+			"min": 0,
+			"description": "Here, you can manually specify your GPU core count. If set at 0, Bismuth attempts to find the core count manually. If it can't find it, make sure you set this value correctly. You can also try different values to see how it affects performance."
+		},
+		"debug_tools": {
+			"name": "Enable debug tools",
+			"type": "bool",
+			"default": false,
+			"description": "Allows you to enable and disable Bismuth while playing by pressing F8. It also allows you to use Difference Mode by pressing F9 (Difference Mode is very unstable).\n\n WARNING: This option effectively removes any optimization."
+		},
+		"enable_sprite_meshes": {
+			"name": "Enable sprite meshes",
+			"type": "bool",
+			"default": true,
+			"description": "Makes the meshes of certain objects smaller, cutting out transparent bits. This results in less pixels needing to be drawn and less overdraw.\n\nHaving this enabled will make the edges of spikes look jagged.\n\n There is no reason to disable this except for perfectly matching difference mode."
+		},
+		"disable_object_pulse": {
+			"name": "Disable object pulse",
+			"type": "bool",
+			"default": false,
+			"description": "Disables the pulsing of objects that pulse to the song"
+		}
+	}
+
 }
