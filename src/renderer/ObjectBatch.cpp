@@ -144,7 +144,7 @@ void ObjectBatch::addSprite(
     } else {
         ConvexList* spriteMesh = SpriteMeshDictionary::getSpriteMeshForSprite(sprite);
 
-        if (spriteMesh && enableSpriteMeshes) {
+        if (spriteMesh) {
             writeSpriteMeshFromConvexList(*spriteMesh);
         } else {
             writeSpriteVertex({ 0, 0 });
@@ -265,12 +265,24 @@ void ObjectBatch::draw(const LayerKey& layer) {
     else
         ccGLBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
-    glMultiDrawArraysIndirect(
-        GL_TRIANGLES,
-        (void*)(range.offset * sizeof(DrawCommand)),
-        range.count,
-        sizeof(DrawCommand)
-    );
+    // glMultiDrawArraysIndirect is not core in OpenGL ES; it only
+    // exists as GL_EXT_multi_draw_indirect on some devices. If the
+    // driver does not provide it, skip drawing instead of crashing
+    // through a null function pointer.
+    if (glMultiDrawArraysIndirect) {
+        glMultiDrawArraysIndirect(
+            GL_TRIANGLES,
+            (void*)(range.offset * sizeof(DrawCommand)),
+            range.count,
+            sizeof(DrawCommand)
+        );
+    } else {
+        static bool warned = false;
+        if (!warned) {
+            warned = true;
+            log::warn("glMultiDrawArraysIndirect is not available on this device; Bismuth cannot draw");
+        }
+    }
 }
 
 void ObjectBatch::predraw() {
