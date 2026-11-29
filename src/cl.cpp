@@ -6,7 +6,23 @@ using namespace geode::prelude;
 #define CL_TARGET_OPENCL_VERSION 310
 #include <CL/cl_icd.h>
 
+#include <Geode/platform/cplatform.h>
+#include <cstring>
+
+#ifdef GEODE_IS_ANDROID
+#include <dlfcn.h>
+#include <EGL/egl.h>
+// In case the fetched OpenCL headers do not define it (cl_khr_gl_sharing).
+#ifndef CL_EGL_DISPLAY_KHR
+#define CL_EGL_DISPLAY_KHR 0x2009
+#endif
+#endif
+
+#ifdef GEODE_IS_WINDOWS
 static HMODULE openclDll = NULL;
+#else
+static void* openclDll = NULL;
+#endif
 
 static clGetPlatformIDs_t* clGetPlatformIDs = nullptr;
 static clGetExtensionFunctionAddressForPlatform_t* clGetExtensionFunctionAddressForPlatform = nullptr;
@@ -14,18 +30,49 @@ static clGetPlatformInfo_t* clGetPlatformInfo = nullptr;
 static clGetDeviceIDs_t* clGetDeviceIDs = nullptr;
 static clGetDeviceInfo_t* clGetDeviceInfo = nullptr;
 
+#ifdef GEODE_IS_ANDROID
+// dlsym returns void*; copying through memcpy avoids the
+// (non-standard) void* -> function pointer cast.
+template <typename T>
+static T getCLProc(const char* name) {
+    void* sym = dlsym(openclDll, name);
+    T fn = nullptr;
+    static_assert(sizeof(fn) == sizeof(sym));
+    std::memcpy(&fn, &sym, sizeof(fn));
+    return fn;
+}
+#endif
+
 bool fetchOpenCLPlatformIds() {
-    if (!openclDll)
+    if (!openclDll) {
+#ifdef GEODE_IS_WINDOWS
         openclDll = LoadLibraryA("OpenCL.dll");
+#elif defined(GEODE_IS_ANDROID)
+        // Android has no OpenCL.dll; the driver (if the device ships
+        // one) is libOpenCL.so. If it is missing, this returns false
+        // and the mod falls back gracefully (see getGPUCoreCount).
+        openclDll = dlopen("libOpenCL.so", RTLD_NOW | RTLD_LOCAL);
+        if (!openclDll)
+            openclDll = dlopen("libOpenCL.so.1", RTLD_NOW | RTLD_LOCAL);
+#endif
+    }
 
     if (!openclDll)
         return false;
 
+#ifdef GEODE_IS_WINDOWS
     clGetPlatformIDs = (clGetPlatformIDs_t*)GetProcAddress(openclDll, "clGetPlatformIDs");
     clGetExtensionFunctionAddressForPlatform = (clGetExtensionFunctionAddressForPlatform_t*)GetProcAddress(openclDll, "clGetExtensionFunctionAddressForPlatform");
     clGetPlatformInfo = (clGetPlatformInfo_t*)GetProcAddress(openclDll, "clGetPlatformInfo");
     clGetDeviceIDs = (clGetDeviceIDs_t*)GetProcAddress(openclDll, "clGetDeviceIDs");
     clGetDeviceInfo = (clGetDeviceInfo_t*)GetProcAddress(openclDll, "clGetDeviceInfo");
+#elif defined(GEODE_IS_ANDROID)
+    clGetPlatformIDs = getCLProc<clGetPlatformIDs_t*>("clGetPlatformIDs");
+    clGetExtensionFunctionAddressForPlatform = getCLProc<clGetExtensionFunctionAddressForPlatform_t*>("clGetExtensionFunctionAddressForPlatform");
+    clGetPlatformInfo = getCLProc<clGetPlatformInfo_t*>("clGetPlatformInfo");
+    clGetDeviceIDs = getCLProc<clGetDeviceIDs_t*>("clGetDeviceIDs");
+    clGetDeviceInfo = getCLProc<clGetDeviceInfo_t*>("clGetDeviceInfo");
+#endif
 
     return clGetPlatformIDs && clGetExtensionFunctionAddressForPlatform && clGetPlatformInfo && clGetDeviceIDs && clGetDeviceInfo;
 }
@@ -137,12 +184,24 @@ bool fetchGPUCoreCount() {
             continue;
         }
 
+#ifdef GEODE_IS_WINDOWS
         cl_context_properties props[] = {
             CL_GL_CONTEXT_KHR,   (cl_context_properties) wglGetCurrentContext(),
             CL_WGL_HDC_KHR,      (cl_context_properties) wglGetCurrentDC(),
             CL_CONTEXT_PLATFORM, (cl_context_properties) platformID,
             0
         };
+#elif defined(GEODE_IS_ANDROID)
+        cl_context_properties props[] = {
+            CL_GL_CONTEXT_KHR,   (cl_context_properties) eglGetCurrentContext(),
+            CL_EGL_DISPLAY_KHR,  (cl_context_properties) eglGetCurrentDisplay(),
+            CL_CONTEXT_PLATFORM, (cl_context_properties) platformID,
+            0
+        };
+#else
+        // No GL sharing support on this platform; skip it.
+        continue;
+#endif
 
         cl_device_id deviceID;
         size_t size;
@@ -167,10 +226,7 @@ isize getGPUCoreCount() {
     if (setting != 0)
         return setting;
 
-    if (isAMDGPU() || isQualcommGPU())
-        return -1;
-
-    if (strcmp((const char*)glGetString(GL_VENDOR), "Microsoft Corporation") == 0)
+    if (isAMDGPU())
         return -1;
 
     if (fetchFailed)
