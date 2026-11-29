@@ -1,4 +1,6 @@
 #include "Buffer.hpp"
+#include <Geode/platform/cplatform.h>
+#include <cstring>
 
 using namespace geode::prelude;
 
@@ -20,7 +22,17 @@ void Buffer::read(void* data, usize size, usize offset) {
     glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &previouslyBoundBuffer);
 
     glBindBuffer(GL_ARRAY_BUFFER, id);
+#ifdef GEODE_IS_ANDROID
+    // OpenGL ES has no glGetBufferSubData; read back through a mapped
+    // range instead. (Buffer::read has no callers today, but it must
+    // still compile on Android.)
+    void* mapped = glMapBufferRange(GL_ARRAY_BUFFER, (GLintptr)offset, (GLsizeiptr)size, GL_MAP_READ_BIT);
+    if (mapped)
+        std::memcpy(data, mapped, size);
+    glUnmapBuffer(GL_ARRAY_BUFFER);
+#else
     glGetBufferSubData(GL_ARRAY_BUFFER, offset, size, data);
+#endif
 
     glBindBuffer(GL_ARRAY_BUFFER, previouslyBoundBuffer);
 }
