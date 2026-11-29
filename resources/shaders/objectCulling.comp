@@ -129,7 +129,7 @@ void processSprite(uint preCulledSpriteIndex) {
         color.a *= glowOpacity;
     }
 
-    if (spriteType == SPRITE_TYPE_BASE && (objectFlags & OBJECT_FLAG_HAS_BASE_HSV) != 0) {
+    if ((spriteType == SPRITE_TYPE_BASE || spriteType == SPRITE_TYPE_GLOW) && (objectFlags & OBJECT_FLAG_HAS_BASE_HSV) != 0) {
         color = applyHSV(object.baseHSV, color);
     } else if (spriteType == SPRITE_TYPE_DETAIL && (objectFlags & OBJECT_FLAG_HAS_DETAIL_HSV) != 0) {
         color = applyHSV(object.detailHSV, color);
