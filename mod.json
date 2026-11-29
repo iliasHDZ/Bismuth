@@ -52,6 +52,12 @@
 			"default": false,
 			"description": "Allows you to enable and disable Bismuth while playing by pressing F8. It also allows you to use Difference Mode by pressing F9 (Difference Mode is very unstable).\n\n WARNING: This option effectively removes any optimization."
 		},
+		"enable_sprite_meshes": {
+			"name": "Enable sprite meshes",
+			"type": "bool",
+			"default": true,
+			"description": "Makes the meshes of certain objects smaller, cutting out transparent bits. This results in less pixels needing to be drawn and less overdraw.\n\nHaving this enabled will make the edges of spikes look jagged.\n\n There is no reason to disable this except for perfectly matching difference mode."
+		},
 		"disable_object_pulse": {
 			"name": "Disable object pulse",
 			"type": "bool",

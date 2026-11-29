@@ -361,6 +361,8 @@ void Renderer::prepareColorChannelBuffer() {
         channelColor.a = (u8)sprite->m_opacity;
     }
 
+    auto color = colorChannelBuffer->u_channelColors[COLOR_CHANNEL_LBG];
+
     colorChannelBuffer->u_channelColors[COLOR_CHANNEL_BLACK] = { 0, 0, 0, 255 };
     colorChannelBufferObject->flush(0, colorChannelBufferObject->getSize());
 }
@@ -431,6 +433,8 @@ void Renderer::generateObjectInfoBuffer(std::vector<GameObject*>& objects) {
 
         if (object->m_isInvisibleBlock) objectInfo->flags |= OBJECT_FLAG_IS_INVISIBLE_BLOCK;
         if (object->m_customGlowColor)  objectInfo->flags |= OBJECT_FLAG_SPECIAL_GLOW_COLOR;
+        if (object->m_glowColorIsLBG)   objectInfo->flags |= OBJECT_FLAG_IS_GLOW_COLOR_LBG;
+        
         if (object->m_objectType == GameObjectType::Solid)
             objectInfo->flags |= OBJECT_FLAG_IS_STATIC_OBJECT;
         objectInfo->fadeMargin = object->m_fadeMargin;

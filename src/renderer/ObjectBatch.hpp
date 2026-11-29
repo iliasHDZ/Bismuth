@@ -28,7 +28,10 @@ struct SpriteVertexTransforms {
 class ObjectBatch {
 public:
     inline ObjectBatch(Renderer& renderer)
-        : renderer(renderer) {}
+        : renderer(renderer)
+    {
+        enableSpriteMeshes = Mod::get()->getSettingValue<bool>("enable_sprite_meshes");
+    }
 
     SpriteVertexTransforms getSpriteVertexTransform(
         cocos2d::CCSprite* sprite,
@@ -81,6 +84,8 @@ public:
 
 private:
     Renderer& renderer;
+
+    bool enableSpriteMeshes;
 
     SpriteSheet spriteSheetFilter = (SpriteSheet)-1;
 
