@@ -136,12 +136,11 @@ LayerKey WorkGroupScheduler::SpriteEntry::getFullLayerKey(const ColorChannelBlen
     auto isColorChannelBlending      = blendingStates[colorChannelId];
     auto isOtherColorChannelBlending = blendingStates[otherColorChannelId];
 
-    if (spriteSheet != SpriteSheet::PARTICLE) {
+    if (spriteSheet != SpriteSheet::PARTICLE && isColorChannelBlending != isOtherColorChannelBlending) {
         if (
             type == SpriteType::BASE &&
             hasDetailSprite &&
             isColorChannelBlending &&
-            !isOtherColorChannelBlending &&
             !isDetailSpriteInFront
         ) {
             zLayerOut = (ZLayer)((int)zLayerOut + 1);
