@@ -1,7 +1,12 @@
 #include "Renderer.hpp"
 #include "Geode/cocos/CCDirector.h"
 #include "Geode/cocos/kazmath/include/kazmath/mat4.h"
+#include <Geode/platform/cplatform.h>
+#ifdef GEODE_IS_ANDROID
+#include "Geode/cocos/platform/android/CCGL.h"
+#else
 #include "Geode/cocos/platform/win32/CCGL.h"
+#endif
 #include "Geode/cocos/robtop/keyboard_dispatcher/CCKeyboardDelegate.h"
 #include "Geode/cocos/sprite_nodes/CCSpriteBatchNode.h"
 #include "GroupManager.hpp"
@@ -52,11 +57,15 @@ bool Renderer::init(PlayLayer* layer, CCArray* levelObjects) {
     
     if (!isOpenGLAtLeastVersion(4, 3)) {
         Notification::create(
+#ifdef GEODE_IS_ANDROID
+            "Your device doesn't support the required OpenGL ES 3.1\nPlease update your drivers",
+#else
             "Your device doesn't support the required OpenGL 4.3\nPlease update your drivers",
+#endif
             NotificationIcon::Error,
             5.0f
         )->show();
-        log::error("Device doesn't support OpenGL 4.3. OpenGL Version: {}", (const char*)glGetString(GL_VERSION));
+        log::error("Device doesn't support OpenGL 4.3 / OpenGL ES 3.1. OpenGL Version: {}", (const char*)glGetString(GL_VERSION));
         return false;
     }
 
@@ -113,7 +122,7 @@ bool Renderer::init(PlayLayer* layer, CCArray* levelObjects) {
         DEBUG_LOG("- {}, id: {}", (void*)object, object->m_objectID);
         DEBUG_LOG("  - rotation: {}, {}", object->m_startRotationX, object->m_startRotationY);
         DEBUG_LOG("  - scale: {}, {}", object->m_startScaleX, object->m_startScaleY);
-        DEBUG_LOG("  - flip: {}, {}", object->m_startFlipX, object->m_startFlipY);
+        DEBUG_LOG("  - flip: {}, {}", object->m_startFlipX, object->m_startFlipX);
         DEBUG_LOG("  - zlayer: {}", zLayerAsString(object->getObjectZLayer()));
         DEBUG_LOG("  - zorder: {}", object->getObjectZOrder());
         DEBUG_LOG("  - blending: {}", object->m_baseOrDetailBlending);
@@ -137,8 +146,6 @@ bool Renderer::init(PlayLayer* layer, CCArray* levelObjects) {
         DEBUG_LOG("  - m_customAudioScale: {}", object->m_customAudioScale);
         DEBUG_LOG("  - m_minAudioScale: {}", object->m_minAudioScale);
         DEBUG_LOG("  - m_maxAudioScale: {}", object->m_maxAudioScale);
-        if (object->getHasRotateAction())
-            DEBUG_LOG("  - m_rotationAnimationSpeed: {}", ((EnhancedGameObject*)object)->m_rotationAnimationSpeed);
         DEBUG_LOG("  - childCount: {}", object->getChildrenCount());
         if (object->m_baseColor && object->m_baseColor->m_usesHSV)
             DEBUG_LOG("  - baseHSV: {} {} {} {} {}", object->m_baseColor->m_hsv.h, object->m_baseColor->m_hsv.s, object->m_baseColor->m_hsv.v, object->m_baseColor->m_hsv.absoluteSaturation, object->m_baseColor->m_hsv.absoluteBrightness);
@@ -158,9 +165,6 @@ bool Renderer::init(PlayLayer* layer, CCArray* levelObjects) {
 
         if (object == layer->m_endPortal)
             continue;
-
-        if (object->getHasRotateAction())
-            ((EnhancedGameObject*)object)->updateRotateAction(0.0f);
 
         sorter.addGameObject(object);
     }
@@ -361,8 +365,6 @@ void Renderer::prepareColorChannelBuffer() {
         channelColor.a = (u8)sprite->m_opacity;
     }
 
-    auto color = colorChannelBuffer->u_channelColors[COLOR_CHANNEL_LBG];
-
     colorChannelBuffer->u_channelColors[COLOR_CHANNEL_BLACK] = { 0, 0, 0, 255 };
     colorChannelBufferObject->flush(0, colorChannelBufferObject->getSize());
 }
@@ -379,12 +381,7 @@ void Renderer::generateObjectInfoBuffer(std::vector<GameObject*>& objects) {
         if (object->getHasRotateAction() && !((EnhancedGameObject*)object)->m_disableRotation) {
             auto rotatingObject = (EnhancedGameObject*)object;
 
-            float flipRotation = (object->m_startFlipX ? -1.0f : 1.0f) *
-                                 (object->m_startFlipY ? -1.0f : 1.0f) *
-                                 glm::sign(object->m_startScaleX) *
-                                 glm::sign(object->m_startScaleY);
-
-            objectInfo->rotationSpeed = flipRotation * rotatingObject->m_rotationDelta; // 'rotationDelta' is incorrect naming
+            objectInfo->rotationSpeed = rotatingObject->m_rotationDelta; // 'rotationDelta' is incorrect naming
         } else
             objectInfo->rotationSpeed = 0.0;
 
@@ -433,8 +430,6 @@ void Renderer::generateObjectInfoBuffer(std::vector<GameObject*>& objects) {
 
         if (object->m_isInvisibleBlock) objectInfo->flags |= OBJECT_FLAG_IS_INVISIBLE_BLOCK;
         if (object->m_customGlowColor)  objectInfo->flags |= OBJECT_FLAG_SPECIAL_GLOW_COLOR;
-        if (object->m_glowColorIsLBG)   objectInfo->flags |= OBJECT_FLAG_IS_GLOW_COLOR_LBG;
-
         if (object->m_objectType == GameObjectType::Solid)
             objectInfo->flags |= OBJECT_FLAG_IS_STATIC_OBJECT;
         objectInfo->fadeMargin = object->m_fadeMargin;
@@ -470,11 +465,6 @@ void Renderer::finish() {
 
 void Renderer::updateDebugText() {
     std::string text = "";
-
-    if (differenceModeEnabled && !enabled) {
-        debugText->setText(text);
-        return;
-    }
     
     if (differenceModeEnabled && enabled)
         text += "Difference mode is enabled (F9 to disable)\n";
@@ -546,77 +536,4 @@ Ref<Renderer> Renderer::create(PlayLayer* layer, CCArray* objects) {
         return ren;
     }
 
-    if (Mod::get()->getSettingValue<bool>("enabled")) {
-        auto notif = Notification::create(
-            "Failed to initialize Bismuth. Proceeding with Vanilla.",
-            NotificationIcon::Error,
-            5.0f
-        );
-
-        notif->retain();
-
-        CCDirector::get()->getActionManager()->addAction(
-            CCSequence::create(
-                CCDelayTime::create(0.1f),
-                CCCallFunc::create(notif, callfunc_selector(Notification::show)),
-                CCCallFunc::create(notif, callfunc_selector(Notification::release)),
-                NULL
-            ),
-            notif,
-            false
-        );
-    }
-    
-    log::error("Failed to initialize renderer");
-    delete ren;
-    return nullptr;
-}
-
-Ref<Renderer> Renderer::get() {
-    return currentRenderer;
-}
-
-bool Renderer::useOptimizations() {
-    return !isDebugToolsEnabled();
-}
-
-void Renderer::setEnabled(bool enabled) {
-    if (useOptimizations() && !enabled)
-        return;
-
-    this->enabled = enabled;
-    setVisible(enabled);
-    for (auto node : batchNodes)
-        node->setVisible(enabled);
-    for (auto batch : vanillaBatchNodes)
-        batch->setVisible(!enabled);
-
-    if (useOptimizations()) {
-        // For checkpoints
-        layer->m_game2LayerT1->setVisible(true);
-        // For end portal
-        layer->m_gameBlendingLayerT1->setVisible(true);
-        layer->m_gameLayerT1->setVisible(true);
-    }
-
-    updateDebugText();
-}
-
-void Renderer::reset() {
-    groupManager.resetGroupStates();
-}
-
-DECLARE_HOTKEY(KEY_F3, {
-    if (currentRenderer)
-        currentRenderer->toggleDebugText();
-})
-
-DECLARE_HOTKEY(KEY_F8, {
-    if (currentRenderer)
-        currentRenderer->setEnabled(!currentRenderer->isEnabled());
-})
-
-DECLARE_HOTKEY(KEY_F9, {
-    if (currentRenderer)
-        currentRenderer->setDifferenceModeEnabled(!currentRenderer->isDifferenceModeEnabled());
-})
+    if (Mod::get()->getSettingValue<bool>("enabl
