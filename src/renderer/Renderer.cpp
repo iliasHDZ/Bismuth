@@ -434,7 +434,7 @@ void Renderer::generateObjectInfoBuffer(std::vector<GameObject*>& objects) {
         if (object->m_isInvisibleBlock) objectInfo->flags |= OBJECT_FLAG_IS_INVISIBLE_BLOCK;
         if (object->m_customGlowColor)  objectInfo->flags |= OBJECT_FLAG_SPECIAL_GLOW_COLOR;
         if (object->m_glowColorIsLBG)   objectInfo->flags |= OBJECT_FLAG_IS_GLOW_COLOR_LBG;
-        
+
         if (object->m_objectType == GameObjectType::Solid)
             objectInfo->flags |= OBJECT_FLAG_IS_STATIC_OBJECT;
         objectInfo->fadeMargin = object->m_fadeMargin;
@@ -470,6 +470,11 @@ void Renderer::finish() {
 
 void Renderer::updateDebugText() {
     std::string text = "";
+
+    if (differenceModeEnabled && !enabled) {
+        debugText->setText(text);
+        return;
+    }
     
     if (differenceModeEnabled && enabled)
         text += "Difference mode is enabled (F9 to disable)\n";
