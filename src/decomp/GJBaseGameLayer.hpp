@@ -11,6 +11,8 @@ public:
 
     void optimized_processRotationActions();
 
+    void processTransformActions(bool visibleFrame);
+
     void processFollowActions();
 
     void optimized_processFollowActions();

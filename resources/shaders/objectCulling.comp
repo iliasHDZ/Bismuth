@@ -130,7 +130,7 @@ void processSprite(uint preCulledSpriteIndex) {
                 color = vec4(u_specialLightBGColor, color.a);
         }
 
-        color.a *= glowOpacity;
+        // color.a *= glowOpacity;
     }
 
     if ((spriteType == SPRITE_TYPE_BASE || spriteType == SPRITE_TYPE_GLOW) && (objectFlags & OBJECT_FLAG_HAS_BASE_HSV) != 0) {

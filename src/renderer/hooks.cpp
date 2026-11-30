@@ -310,6 +310,23 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
             siphon_processRotationActions();
     }
 
+    // void processTransformActions(bool visibleFrame) {
+    //     ((decomp_GJBaseGameLayer*)this)->processTransformActions(visibleFrame);
+    // }
+
+    bool init() {
+        if (!GJBaseGameLayer::init())
+            return false;
+
+        m_areaTransformNode->setID("area-transform-node");
+        m_areaSkewNode->setID("area-skew-node");
+        m_areaScaleNode->setID("area-scale-node");
+        m_areaRotateNode->setID("area-rotate-node");
+        m_areaTransformNode2->setID("area-transform-node2");
+
+        return true;
+    }
+
     void siphon_processFollowActions() {
         auto renderer = Renderer::get();
 
