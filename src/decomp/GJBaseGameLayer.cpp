@@ -766,8 +766,8 @@ void decomp_GJBaseGameLayer::processTransformActions(bool visibleFrame) {
                         float a = finalTransform.a, b = finalTransform.b;
                         float c = finalTransform.c, d = finalTransform.d;
 
-                        float finalScaleX = sqrtf(c * c + d * d);
-                        float finalScaleY = sqrtf(a * a + b * b);
+                        float finalScaleX = sqrtf(a * a + b * b);
+                        float finalScaleY = sqrtf(c * c + d * d);
 
                         float finalRotationX = CC_RADIANS_TO_DEGREES(atan2f(d, c)) - 90.0f;
                         float finalRotationY = CC_RADIANS_TO_DEGREES(atan2f(b, a));
