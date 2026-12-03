@@ -369,82 +369,97 @@ void Renderer::prepareColorChannelBuffer() {
 
 void Renderer::generateObjectInfoBuffer(std::vector<GameObject*>& objects) {
     std::vector<ObjectInfo> objectInfos;
-    objectInfos.resize(renderedGameObjectCount);
-
-    usize index = 0;
+    std::map<ObjectInfo, usize> objectIndiciesPerObjectInfo;
 
     for (auto object : objects) {
-        auto objectInfo = &objectInfos[index];
+        auto objectInfo = generateObjectInfoFromObject(object);
 
-        if (object->getHasRotateAction() && !((EnhancedGameObject*)object)->m_disableRotation) {
-            auto rotatingObject = (EnhancedGameObject*)object;
+        usize index;
 
-            float flipRotation = (object->m_startFlipX ? -1.0f : 1.0f) *
-                                 (object->m_startFlipY ? -1.0f : 1.0f) *
-                                 glm::sign(object->m_startScaleX) *
-                                 glm::sign(object->m_startScaleY);
-
-            objectInfo->rotationSpeed = flipRotation * rotatingObject->m_rotationDelta; // 'rotationDelta' is incorrect naming
-        } else
-            objectInfo->rotationSpeed = 0.0;
-
-        objectInfo->flags = 0;
-        if (object->m_usesAudioScale && !object->m_hasNoAudioScale) {
-            objectInfo->flags |= OBJECT_FLAG_USES_AUDIO_SCALE;
-        
-            if (object->m_customAudioScale) {
-                objectInfo->flags |= OBJECT_FLAG_CUSTOM_AUDIO_SCALE;
-                objectInfo->audioScaleMin = object->m_minAudioScale;
-                objectInfo->audioScaleMax = object->m_maxAudioScale;
-            }
-            
-            if (typeinfo_cast<RingObject*>(object))
-                objectInfo->flags |= OBJECT_FLAG_IS_ORB;
+        auto it = objectIndiciesPerObjectInfo.find(objectInfo);
+        if (it != objectIndiciesPerObjectInfo.end())
+            index = it->second;
+        else {
+            index = objectInfos.size();
+            objectIndiciesPerObjectInfo[objectInfo] = index;
+            objectInfos.push_back(objectInfo);
         }
-
-        objectInfo->baseColorChannelId = object->m_activeMainColorID;
-        objectInfo->detailColorChannelId = object->m_activeDetailColorID;
-
-        if (object->m_baseColor && object->m_baseColor->m_usesHSV) {
-            objectInfo->flags |= OBJECT_FLAG_HAS_BASE_HSV;
-            objectInfo->baseHSV = packHSV(object->m_baseColor->m_hsv);
-        }
-
-        if (object->m_detailColor && object->m_detailColor->m_usesHSV) {
-            objectInfo->flags |= OBJECT_FLAG_HAS_DETAIL_HSV;
-            objectInfo->detailHSV = packHSV(object->m_detailColor->m_hsv);
-        }
-
-        float opacity = (object->m_opacityMod2 > 0.0) ? object->m_opacityMod2 : 1.0;
-        float glowOpacity = object->m_opacityMod;
-        float blackChildOpacity = 1.0f;
-
-        if (object->m_hasCustomChild && !object->m_blackChildOpacityLocked && object->m_blackChildOpacity > 0.0f)
-            blackChildOpacity = object->m_blackChildOpacity;
-
-        objectInfo->opacityValues = glm::packUnorm4x8({opacity, blackChildOpacity, glowOpacity, 0});
-
-        if (object->m_cantColorGlow && object->m_glowSprite) {
-            auto color = object->m_glowSprite->getColor();
-
-            objectInfo->flags |= OBJECT_FLAG_HAS_STATIC_GLOW_COLOR;
-            objectInfo->staticGlowColor = {color.r, color.g, color.b, 255};
-        }
-
-        if (object->m_isInvisibleBlock) objectInfo->flags |= OBJECT_FLAG_IS_INVISIBLE_BLOCK;
-        if (object->m_customGlowColor)  objectInfo->flags |= OBJECT_FLAG_SPECIAL_GLOW_COLOR;
-        if (object->m_glowColorIsLBG)   objectInfo->flags |= OBJECT_FLAG_IS_GLOW_COLOR_LBG;
-
-        if (object->m_objectType == GameObjectType::Solid)
-            objectInfo->flags |= OBJECT_FLAG_IS_STATIC_OBJECT;
-        objectInfo->fadeMargin = object->m_fadeMargin;
 
         objectIndicies[object] = index;
-        index++;
     }
 
+    log::info("Found {} unique static object property combinations", objectInfos.size());
     objectInfoBuffer = Buffer::createStaticDraw("ObjectInfoBuffer", objectInfos.data(), objectInfos.size() * sizeof(ObjectInfo));
 };
+
+ObjectInfo Renderer::generateObjectInfoFromObject(GameObject* object) {
+    ObjectInfo info;
+
+    if (object->getHasRotateAction() && !((EnhancedGameObject*)object)->m_disableRotation) {
+        auto rotatingObject = (EnhancedGameObject*)object;
+
+        float flipRotation = (object->m_startFlipX ? -1.0f : 1.0f) *
+                                (object->m_startFlipY ? -1.0f : 1.0f) *
+                                glm::sign(object->m_startScaleX) *
+                                glm::sign(object->m_startScaleY);
+
+        info.rotationSpeed = flipRotation * rotatingObject->m_rotationDelta; // 'rotationDelta' is incorrect naming
+    } else
+        info.rotationSpeed = 0.0;
+
+    info.flags = 0;
+    if (object->m_usesAudioScale && !object->m_hasNoAudioScale) {
+        info.flags |= OBJECT_FLAG_USES_AUDIO_SCALE;
+    
+        if (object->m_customAudioScale) {
+            info.flags |= OBJECT_FLAG_CUSTOM_AUDIO_SCALE;
+            info.audioScaleMin = object->m_minAudioScale;
+            info.audioScaleMax = object->m_maxAudioScale;
+        }
+        
+        if (typeinfo_cast<RingObject*>(object))
+            info.flags |= OBJECT_FLAG_IS_ORB;
+    }
+
+    info.baseColorChannelId = object->m_activeMainColorID;
+    info.detailColorChannelId = object->m_activeDetailColorID;
+
+    if (object->m_baseColor && object->m_baseColor->m_usesHSV) {
+        info.flags |= OBJECT_FLAG_HAS_BASE_HSV;
+        info.baseHSV = packHSV(object->m_baseColor->m_hsv);
+    }
+
+    if (object->m_detailColor && object->m_detailColor->m_usesHSV) {
+        info.flags |= OBJECT_FLAG_HAS_DETAIL_HSV;
+        info.detailHSV = packHSV(object->m_detailColor->m_hsv);
+    }
+
+    float opacity = (object->m_opacityMod2 > 0.0) ? object->m_opacityMod2 : 1.0;
+    float glowOpacity = object->m_opacityMod;
+    float blackChildOpacity = 1.0f;
+
+    if (object->m_hasCustomChild && !object->m_blackChildOpacityLocked && object->m_blackChildOpacity > 0.0f)
+        blackChildOpacity = object->m_blackChildOpacity;
+
+    info.opacityValues = glm::packUnorm4x8({opacity, blackChildOpacity, glowOpacity, 0});
+
+    if (object->m_cantColorGlow && object->m_glowSprite) {
+        auto color = object->m_glowSprite->getColor();
+
+        info.flags |= OBJECT_FLAG_HAS_STATIC_GLOW_COLOR;
+        info.staticGlowColor = {color.r, color.g, color.b, 255};
+    }
+
+    if (object->m_isInvisibleBlock) info.flags |= OBJECT_FLAG_IS_INVISIBLE_BLOCK;
+    if (object->m_customGlowColor)  info.flags |= OBJECT_FLAG_SPECIAL_GLOW_COLOR;
+    if (object->m_glowColorIsLBG)   info.flags |= OBJECT_FLAG_IS_GLOW_COLOR_LBG;
+
+    if (object->m_objectType == GameObjectType::Solid)
+        info.flags |= OBJECT_FLAG_IS_STATIC_OBJECT;
+    info.fadeMargin = object->m_fadeMargin;
+
+    return info;
+}
 
 void Renderer::draw() {
     PROFILER_SCOPE("Renderer::draw");

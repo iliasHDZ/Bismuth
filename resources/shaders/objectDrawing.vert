@@ -23,6 +23,6 @@ void main() {
 
     gl_Position = u_mvp * vec4(vertexPos, 0.0, 1.0);
 
-    t_color    = RawSprite_color[spriteIndex];
+    t_color    = unpackUnorm4x8(RawSprite_color[spriteIndex]);
     t_texCoord = texCoord;
 }

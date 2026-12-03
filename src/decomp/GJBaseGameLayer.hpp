@@ -13,6 +13,8 @@ public:
 
     void processTransformActions(bool visibleFrame);
 
+    void optimized_processTransformActions(bool visibleFrame);
+
     void processFollowActions();
 
     void optimized_processFollowActions();

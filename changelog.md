@@ -1,3 +1,9 @@
+## 1.1.0-alpha
+- Added scale trigger support
+- Fixed scaling keyframes
+- Fixed silent move triggers
+- Added small compute shader optimizations
+
 ## 1.0.4-alpha
 - Fixed glow LBG and glow not being affected by HSV
 - Fixed blending objects sometimes being incorrectly layered

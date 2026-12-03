@@ -35,7 +35,13 @@ CREATE_ALIGNED_STRUCT(std430mat4, glm::mat4, 16)
 #define bool unsigned int
 #define uint unsigned int
 
-struct alignas(4) RGBA { u8 r, g, b, a; };
+struct alignas(4) RGBA {
+    u8 r, g, b, a;
+
+#ifdef __cplusplus
+    auto operator<=>(const RGBA&) const = default;
+#endif
+};
 
 // In GLSL, these defines are set by the renderer
 #define GROUP_ID_LIMIT     0
@@ -134,7 +140,7 @@ mat2 scaleMatrix(vec2 scale) {
     M(B, 11, uint, groupCombinationIndex)
 
 #define RAW_SPRITE(B, M) \
-    M(B, 12, vec4, color) \
+    M(B, 12, uint, color) \
     M(B, 13, vec2, position) \
     M(B, 14, mat2, localTransform)
     

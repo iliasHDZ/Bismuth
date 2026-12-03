@@ -271,14 +271,56 @@ void GroupManager::rotateGroup(
     for (auto combIndex : combIndicies) {
         auto& groupState = groupStates[combIndex];
 
-        if (!lockObjectRotation)
-            groupState.localTransform *= matrix;
+        if (!lockObjectRotation) {
+            groupState.localTransform[0] = matrix * groupState.localTransform[0];
+            groupState.localTransform[1] = matrix * groupState.localTransform[1];
+        }
 
         if (centerPoint) {
             auto center = centerPoint.value();
 
-            groupState.positionalTransform *= matrix;
-            groupState.offset = matrix * (groupState.offset - center) + center;
+            auto preVector = glm::inverse(groupState.positionalTransform) * (center - groupState.offset);
+
+            groupState.positionalTransform[0] = matrix * groupState.positionalTransform[0];
+            groupState.positionalTransform[1] = matrix * groupState.positionalTransform[1];
+
+            groupState.offset = center - groupState.positionalTransform * preVector;
+        }
+    }
+}
+
+void GroupManager::scaleGroup(
+    GroupID groupId,
+    glm::vec2 scale,
+    bool moveOnly,
+    std::optional<glm::vec2> centerPoint
+) {
+    if (groupId > maxGroupId)
+        return;
+
+    glm::mat2 matrix = {
+        { scale.x, 0 },
+        { 0, scale.y }
+    };
+
+    const auto& combIndicies = groupCombinationIndiciesPerGroupId[groupId];
+    for (auto combIndex : combIndicies) {
+        auto& groupState = groupStates[combIndex];
+
+        if (!moveOnly) {
+            groupState.localTransform[0] *= scale;
+            groupState.localTransform[1] *= scale;
+        }
+
+        if (centerPoint) {
+            auto center = centerPoint.value();
+
+            auto preVector = glm::inverse(groupState.positionalTransform) * (center - groupState.offset);
+
+            groupState.positionalTransform[0] *= scale;
+            groupState.positionalTransform[1] *= scale;
+            
+            groupState.offset = center - groupState.positionalTransform * preVector;
         }
     }
 }

@@ -153,6 +153,13 @@ public:
         std::optional<glm::vec2> centerPoint = std::nullopt
     );
 
+    void scaleGroup(
+        GroupID groupId,
+        glm::vec2 scale,
+        bool moveOnly,
+        std::optional<glm::vec2> centerPoint = std::nullopt
+    );
+
     void toggleGroup(GroupID groupId, bool visible);
 
     //// RESET ////

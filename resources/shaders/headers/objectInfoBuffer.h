@@ -27,6 +27,10 @@ struct ObjectInfo {
     uint detailColorChannelId;
     PackedHSV detailHSV;
     RGBA staticGlowColor;
+
+#ifdef __cplusplus
+    auto operator<=>(const ObjectInfo&) const = default;
+#endif
 };
 
 /*

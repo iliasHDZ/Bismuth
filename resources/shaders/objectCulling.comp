@@ -81,6 +81,8 @@ void processSprite(uint preCulledSpriteIndex) {
 
     spriteType = sprite.spriteType;
 
+    vec4 color = vec4(1, 1, 1, 1);
+
     switch (spriteType) {
     case SPRITE_TYPE_GLOW:
     case SPRITE_TYPE_BLACK:
@@ -89,7 +91,6 @@ void processSprite(uint preCulledSpriteIndex) {
     case SPRITE_TYPE_DETAIL: colorChannel = object.detailColorChannelId; break;
     }
 
-    vec4 color;
     if (colorChannel == COLOR_CHANNEL_LIGHTER) {
         color = getColorChannelColor(object.baseColorChannelId);
         
@@ -157,7 +158,7 @@ void processSprite(uint preCulledSpriteIndex) {
     //// SAVE DATA INTO RAW SPRITE BUFFER ////
     RawSprite_position[spriteIndex] = objectPosition;
     RawSprite_localTransform[spriteIndex] = objectLocalTransform;
-    RawSprite_color[spriteIndex] = color;
+    RawSprite_color[spriteIndex] = packUnorm4x8(color);
 
     //// WRITE THE SPRITE INDICIES ////
     uint indexEnd = sprite.indexStart + sprite.indexCount;

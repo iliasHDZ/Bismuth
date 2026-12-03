@@ -310,9 +310,44 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
             siphon_processRotationActions();
     }
 
-    // void processTransformActions(bool visibleFrame) {
-    //     ((decomp_GJBaseGameLayer*)this)->processTransformActions(visibleFrame);
-    // }
+    void processTransformActions(bool visibleFrame) {
+        if (Renderer::get())
+            ((decomp_GJBaseGameLayer*)this)->optimized_processTransformActions(visibleFrame);
+        else
+            GJBaseGameLayer::processTransformActions(visibleFrame);
+    }
+
+    void triggerMoveCommand(EffectGameObject* object) {
+        auto renderer = Renderer::get();
+        if (!renderer)
+            return GJBaseGameLayer::triggerMoveCommand(object);
+
+        if ((int)(object->m_moveOffset.x / std::max(object->m_duration, 1.0f)) + 999999 > 1999998 || !object->m_isSilent)
+            return GJBaseGameLayer::triggerMoveCommand(object);
+
+        if (
+            (!object->m_lockToPlayerX && !object->m_lockToCameraX || fabsf(object->m_moveModX) <= 99999.0f) &&
+            (!object->m_lockToPlayerY && !object->m_lockToCameraY || fabsf(object->m_moveModY) <= 99999.0f) &&
+            !object->m_isDynamicMode
+        ) {
+            if (object->m_useMoveTarget) {
+                auto offset = getMoveTargetDelta(object, m_enable22Changes);
+                if (object->m_isDirectionFollowSnap360)
+                    offset = ccpNormalize(offset) * object->m_directionModeDistance;
+
+                if (object->m_moveTargetMode == MoveTargetType::XOnly)
+                    offset.y = 0.0f;
+                else if (object->m_moveTargetMode == MoveTargetType::YOnly)
+                    offset.x = 0.0f;
+                
+                renderer->getGroupManager().moveGroup(object->m_targetGroupID, offset.x, offset.y);
+            } else if (!object->m_isDirectionFollowSnap360) {
+                renderer->getGroupManager().moveGroup(object->m_targetGroupID, object->m_moveOffset.x, object->m_moveOffset.y);
+            }
+        }
+
+        GJBaseGameLayer::triggerMoveCommand(object);
+    }
 
     bool init() {
         if (!GJBaseGameLayer::init())

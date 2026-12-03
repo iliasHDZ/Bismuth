@@ -41,6 +41,8 @@ private:
 
     void generateObjectInfoBuffer(std::vector<GameObject*>& objects);
 
+    ObjectInfo generateObjectInfoFromObject(GameObject* object);
+
     void draw() override;
 
     void finish();

@@ -1,6 +1,10 @@
 struct PackedHSV {
     uint hueAndFlags;
     uint satAndVal;
+
+#ifdef __cplusplus
+    auto operator<=>(const PackedHSV&) const = default;
+#endif
 };
 
 #define HSV_SAT_ADD  0x20000000
