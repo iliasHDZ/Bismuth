@@ -902,7 +902,7 @@ void decomp_GJBaseGameLayer::optimized_processTransformActions(bool visibleFrame
                 m_areaRotateNode->setRotation(-centerRotation);
 
                 prepareTransformParent(true);
-                                
+                
                 auto renderer = Renderer::get();
                 if (renderer) {
                     auto groupId = command->m_targetGroupID;
@@ -997,6 +997,10 @@ void decomp_GJBaseGameLayer::optimized_processTransformActions(bool visibleFrame
                 }
                 updateDisabledObjectsLastPos(group);
             } else if (!command->m_onlyMove) {
+                auto renderer = Renderer::get();
+                if (renderer)
+                    renderer->getGroupManager().scaleGroup(command->m_targetGroupID, { scaleX0 / scaleX1, scaleY0 / scaleY1 }, false);
+
                 for (auto object : CCArrayExt<GameObject*, false>(group)) {
                     if (!object) continue;
 
