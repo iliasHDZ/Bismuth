@@ -126,7 +126,7 @@ public:
         return { groupStates, groupStates + getGroupCombinationCount() };
     }
 
-    inline const std::set<GameObject*> getVanillaRotateGroup(GroupID id) { return vanillaRotateGroups[id]; }
+    inline const std::set<GameObject*>& getVanillaRotateGroup(GroupID id) { return vanillaRotateGroups[id]; }
 
     void fetchVanilaRotateGroups();
 

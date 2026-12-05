@@ -814,6 +814,107 @@ void decomp_GJBaseGameLayer::processTransformActions(bool visibleFrame) {
     m_objectLayer->setPosition(storedPosition);
 }
 
+inline static void transformObject(
+    GJBaseGameLayer* layer,
+    GameObject* object,
+    GroupCommandObject2* command,
+    const CCPoint& center,
+    const CCAffineTransform& transform,
+    const CCPoint& moveOffset,
+    float rotationOffset,
+    bool visibleFrame
+) {
+    float objX = object->m_positionX - object->m_positionXOffset;
+    float objY = object->m_positionY - object->m_positionYOffset;
+
+    if (!object->m_isDecoration2) {
+        if (object->m_unk4CC != layer->m_gameState.m_commandIndex) {
+            object->m_unk4CC = layer->m_gameState.m_commandIndex;
+            object->m_customScaleX = object->m_scaleX;
+            object->m_customScaleY = object->m_scaleY;
+            object->dirtifyObjectRect();
+        }
+        if (object->m_unk4C4 != layer->m_gameState.m_commandIndex) {
+            object->m_unk4C4 = layer->m_gameState.m_commandIndex;
+            object->m_lastPosition = ccp(object->m_positionX, object->m_positionY);
+            object->dirtifyObjectRect();
+        }
+    }
+
+    object->m_isDirty = true;
+    object->m_isUnmodifiedPosDirty = true;
+
+    layer->m_areaTransformNode2->setPosition(ccp(objX - center.x, objY - center.y));
+
+    layer->m_areaTransformNode2->setScaleX(object->m_scaleX - object->m_unk2BC);
+    layer->m_areaTransformNode2->setScaleY(object->m_scaleY - object->m_unk2C0);
+
+    float rotationX = object->m_startRotationX + object->m_rotationXOffset - object->m_unk2A8;
+    float rotationY = object->m_startRotationY + object->m_rotationYOffset - object->m_unk2B0;
+    layer->m_areaTransformNode2->setRotationX(rotationX);
+    layer->m_areaTransformNode2->setRotationY(rotationY);
+
+    CCAffineTransform objectTransform = layer->m_areaTransformNode2->nodeToParentTransform();
+    CCAffineTransform finalTransform = CCAffineTransformConcat(objectTransform, transform);
+
+    object->m_positionX += finalTransform.tx + moveOffset.x - objX;
+    object->m_positionY += finalTransform.ty + moveOffset.y - objY;
+
+    object->m_positionX = std::clamp(object->m_positionX, -10000000.0, 10000000.0);
+    object->m_positionY = std::clamp(object->m_positionY, -10000000.0, 10000000.0);
+
+    if (command->m_onlyMove) {
+        if (rotationOffset != 0.0f)
+            object->fastRotateObject(rotationOffset);
+    } else {
+        float a = finalTransform.a, b = finalTransform.b;
+        float c = finalTransform.c, d = finalTransform.d;
+
+        float finalScaleX = sqrtf(a * a + b * b);
+        float finalScaleY = sqrtf(c * c + d * d);
+
+        float finalRotationX = CC_RADIANS_TO_DEGREES(atan2f(d, c)) - 90.0f;
+        float finalRotationY = CC_RADIANS_TO_DEGREES(atan2f(b, a));
+
+        object->m_rotationXOffset -= finalRotationX + rotationX;
+        object->m_rotationYOffset -= finalRotationY + rotationY;
+
+        object->setRRotation(0.0f);
+
+        if (object->m_objectType != GameObjectType::Decoration && !object->m_shouldUseOuterOb)
+            object->calculateOrientedBox();
+
+        object->addToCustomScaleX(finalScaleX - object->m_scaleX + object->m_unk2BC);
+        object->addToCustomScaleY(finalScaleY - object->m_scaleY + object->m_unk2C0);
+
+        if (visibleFrame)
+            object->setRScale(1.0f);
+    }
+    
+    layer->updateObjectSection(object);
+}
+
+inline static void transformObjectNonCenter(
+    GJBaseGameLayer* layer,
+    GameObject* object,
+    float scaleX,
+    float scaleY,
+    bool visibleFrame
+) {
+    if (!object->m_isDecoration2 && object->m_unk4CC != layer->m_gameState.m_commandIndex) {
+        object->m_unk4CC = layer->m_gameState.m_commandIndex;
+        object->m_customScaleX = object->m_scaleX;
+        object->m_customScaleY = object->m_scaleY;
+        object->dirtifyObjectRect();
+    }
+
+    object->m_isDirty = true;
+    object->addToCustomScaleX(object->m_scaleX * scaleX - object->m_scaleX);
+    object->addToCustomScaleY(object->m_scaleY * scaleY - object->m_scaleY);
+    if (visibleFrame)
+        object->setRScale(1.0f);
+}
+
 void decomp_GJBaseGameLayer::optimized_processTransformActions(bool visibleFrame) {
     float storedScaleX = m_objectLayer->getScaleX();
     float storedScaleY = m_objectLayer->getScaleY();
@@ -821,6 +922,8 @@ void decomp_GJBaseGameLayer::optimized_processTransformActions(bool visibleFrame
 
     m_objectLayer->setScale(1.0f);
     m_objectLayer->setPosition(CCPointZero);
+
+    i32 objectsScaled = 0;
 
     for (auto command : m_effectManager->m_unkVector600) {
         GameObject* centerObject = tryGetMainObject(command->m_centerGroupID);
@@ -873,6 +976,13 @@ void decomp_GJBaseGameLayer::optimized_processTransformActions(bool visibleFrame
             scaleY0 = std::max(fabs(scaleY0), 0.01) * glm::sign(scaleY0);
             scaleY1 = std::max(fabs(scaleY1), 0.01) * glm::sign(scaleY1);
 
+            auto renderer = Renderer::get();
+
+            if (renderer && renderer->useOptimizations())
+                objectsScaled += renderer->getGroupManager().getVanillaRotateGroup(command->m_targetGroupID).size();
+            else
+                objectsScaled += group->count();
+
             if (centerObject) {
                 CCPoint center = centerObject->getUnmodifiedPosition();
                 float centerRotation = command->m_relativeRotation ? centerObject->getRotationX() : 0.0f;
@@ -924,76 +1034,15 @@ void decomp_GJBaseGameLayer::optimized_processTransformActions(bool visibleFrame
 
                 CCAffineTransform transform = m_areaRotateNode->nodeToWorldTransform();
 
-                for (auto object : CCArrayExt<GameObject*, false>(group)) {
-                    if (!object) continue;
+                if (renderer && renderer->useOptimizations()) {
+                    for (auto object : renderer->getGroupManager().getVanillaRotateGroup(command->m_targetGroupID))
+                        transformObject(this, object, command, center, transform, moveOffset, rotationOffset, visibleFrame);
+                } else {
+                    for (auto object : CCArrayExt<GameObject*, false>(group)) {
+                        if (!object) continue;
 
-                    float objX = object->m_positionX - object->m_positionXOffset;
-                    float objY = object->m_positionY - object->m_positionYOffset;
-
-                    if (!object->m_isDecoration2) {
-                        if (object->m_unk4CC != m_gameState.m_commandIndex) {
-                            object->m_unk4CC = m_gameState.m_commandIndex;
-                            object->m_customScaleX = object->m_scaleX;
-                            object->m_customScaleY = object->m_scaleY;
-                            object->dirtifyObjectRect();
-                        }
-                        if (object->m_unk4C4 != m_gameState.m_commandIndex) {
-                            object->m_unk4C4 = m_gameState.m_commandIndex;
-                            object->m_lastPosition = ccp(object->m_positionX, object->m_positionY);
-                            object->dirtifyObjectRect();
-                        }
+                        transformObject(this, object, command, center, transform, moveOffset, rotationOffset, visibleFrame);
                     }
-
-                    object->m_isDirty = true;
-                    object->m_isUnmodifiedPosDirty = true;
-
-                    m_areaTransformNode2->setPosition(ccp(objX - center.x, objY - center.y));
-
-                    m_areaTransformNode2->setScaleX(object->m_scaleX - object->m_unk2BC);
-                    m_areaTransformNode2->setScaleY(object->m_scaleY - object->m_unk2C0);
-
-                    float rotationX = object->m_startRotationX + object->m_rotationXOffset - object->m_unk2A8;
-                    float rotationY = object->m_startRotationY + object->m_rotationYOffset - object->m_unk2B0;
-                    m_areaTransformNode2->setRotationX(rotationX);
-                    m_areaTransformNode2->setRotationY(rotationY);
-                
-                    CCAffineTransform objectTransform = m_areaTransformNode2->nodeToParentTransform();
-                    CCAffineTransform finalTransform = CCAffineTransformConcat(objectTransform, transform);
-
-                    object->m_positionX += finalTransform.tx + moveOffset.x - objX;
-                    object->m_positionY += finalTransform.ty + moveOffset.y - objY;
-
-                    object->m_positionX = std::clamp(object->m_positionX, -10000000.0, 10000000.0);
-                    object->m_positionY = std::clamp(object->m_positionY, -10000000.0, 10000000.0);
-
-                    if (command->m_onlyMove) {
-                        if (rotationOffset != 0.0f)
-                            object->fastRotateObject(rotationOffset);
-                    } else {
-                        float a = finalTransform.a, b = finalTransform.b;
-                        float c = finalTransform.c, d = finalTransform.d;
-
-                        float finalScaleX = sqrtf(a * a + b * b);
-                        float finalScaleY = sqrtf(c * c + d * d);
-
-                        float finalRotationX = CC_RADIANS_TO_DEGREES(atan2f(d, c)) - 90.0f;
-                        float finalRotationY = CC_RADIANS_TO_DEGREES(atan2f(b, a));
-
-                        object->m_rotationXOffset -= finalRotationX + rotationX;
-                        object->m_rotationYOffset -= finalRotationY + rotationY;
-
-                        object->setRRotation(0.0f);
-
-                        if (object->m_objectType != GameObjectType::Decoration && !object->m_shouldUseOuterOb)
-                            object->calculateOrientedBox();
-
-                        object->addToCustomScaleX(finalScaleX - object->m_scaleX + object->m_unk2BC);
-                        object->addToCustomScaleY(finalScaleY - object->m_scaleY + object->m_unk2C0);
-
-                        if (visibleFrame)
-                            object->setRScale(1.0f);
-                    }
-                    updateObjectSection(object);
                 }
                 updateDisabledObjectsLastPos(group);
             } else if (!command->m_onlyMove) {
@@ -1001,21 +1050,15 @@ void decomp_GJBaseGameLayer::optimized_processTransformActions(bool visibleFrame
                 if (renderer)
                     renderer->getGroupManager().scaleGroup(command->m_targetGroupID, { scaleX0 / scaleX1, scaleY0 / scaleY1 }, false);
 
-                for (auto object : CCArrayExt<GameObject*, false>(group)) {
-                    if (!object) continue;
+                if (renderer && renderer->useOptimizations()) {
+                    for (auto object : renderer->getGroupManager().getVanillaRotateGroup(command->m_targetGroupID))
+                        transformObjectNonCenter(this, object, scaleX0 / scaleX1, scaleY0 / scaleY1, visibleFrame);
+                } else {
+                    for (auto object : CCArrayExt<GameObject*, false>(group)) {
+                        if (!object) continue;
 
-                    if (!object->m_isDecoration2 && object->m_unk4CC != m_gameState.m_commandIndex) {
-                        object->m_unk4CC = m_gameState.m_commandIndex;
-                        object->m_customScaleX = object->m_scaleX;
-                        object->m_customScaleY = object->m_scaleY;
-                        object->dirtifyObjectRect();
+                        transformObjectNonCenter(this, object, scaleX0 / scaleX1, scaleY0 / scaleY1, visibleFrame);
                     }
-
-                    object->m_isDirty = true;
-                    object->addToCustomScaleX(object->m_scaleX * (scaleX0 / scaleX1) - object->m_scaleX);
-                    object->addToCustomScaleY(object->m_scaleY * (scaleY0 / scaleY1) - object->m_scaleY);
-                    if (visibleFrame)
-                        object->setRScale(1.0f);
                 }
             }
         }
@@ -1023,4 +1066,8 @@ void decomp_GJBaseGameLayer::optimized_processTransformActions(bool visibleFrame
     m_objectLayer->setScaleX(storedScaleX);
     m_objectLayer->setScaleY(storedScaleY);
     m_objectLayer->setPosition(storedPosition);
+
+    auto renderer = Renderer::get();
+    if (renderer)
+        renderer->setDebugTextEntry("Physics objects scaled", std::to_string(objectsScaled));
 }
