@@ -162,8 +162,13 @@ bool Renderer::init(PlayLayer* layer, CCArray* levelObjects) {
         if (object->getHasRotateAction())
             ((EnhancedGameObject*)object)->updateRotateAction(0.0f);
 
+        usedColorChannels.insert(object->m_activeMainColorID);
+        usedColorChannels.insert(object->m_activeDetailColorID);
+
         sorter.addGameObject(object);
     }
+
+    predictBlendingStates();
 
     DEBUG_LOG("m_lightBGColor: {}", layer->m_lightBGColor);
 
@@ -523,10 +528,103 @@ void Renderer::bindCullingComputeShaderBuffers() {
     groupManager.bindGroupStateBuffers();
 }
 
+static const std::map<i32, i32> colorTriggerObjectIds = {
+    { 29,  1000 },
+    { 30,  1001 },
+    { 104, 1002 },
+    { 105, 1004 },
+    { 221, 1 },
+    { 717, 2 },
+    { 718, 3 },
+    { 743, 4 },
+    { 744, 1003 },
+    { 899, -1 },
+    { 900, -1 },
+    { 915, -1 },
+};
+
+void Renderer::predictBlendingStates() {
+    struct ColorTrigger {
+        float x;
+        i32 colorChannel;
+        bool blending;
+    };
+
+    std::vector<ColorTrigger> colorTriggers;
+
+    float leftmostX = 0.0f;
+
+    for (auto object : CCArrayExt<GameObject*, false>(layer->m_objects)) {
+        if (!object) continue;
+
+        auto it = colorTriggerObjectIds.find(object->m_objectID);
+        if (it == colorTriggerObjectIds.end())
+            continue;
+
+        auto trigger = (EffectGameObject*)object;
+        if (trigger->m_isSpawnTriggered || trigger->m_isTouchTriggered)
+            continue;
+
+        i32 colorChannel = it->second != -1 ? it->second : trigger->m_targetColor;
+
+        if (object->m_startPosition.x < leftmostX)
+            leftmostX = object->m_startPosition.x;
+
+        colorTriggers.push_back({
+            .x = object->m_startPosition.x,
+            .colorChannel = colorChannel,
+            .blending = trigger->m_usesBlending
+        });
+    }
+
+    std::sort(colorTriggers.begin(), colorTriggers.end(), [](const auto& a, const auto& b) {
+        return a.x < b.x;
+    });
+
+    ColorChannelBlendStates blendStates;
+
+    for (int i = 0; i < blendStates.size(); i++) {
+        auto action = layer->m_levelSettings->m_effectManager->m_colorActionVector[i];
+        blendStates[i] = (action ? action->m_blending : false) && usedColorChannels.contains(i);
+    }
+
+    blendStates[COLOR_CHANNEL_P1]  = true;
+    blendStates[COLOR_CHANNEL_P2]  = true;
+    blendStates[COLOR_CHANNEL_LBG] = true;
+
+    predictedObjectBlendStates.clear();
+
+    float currentX = leftmostX - 10.0f;
+
+    for (auto trigger : colorTriggers) {
+        if (trigger.x > currentX) {
+            predictedObjectBlendStates.insert(blendStates);
+            currentX = trigger.x;
+        }
+
+        if (
+            trigger.colorChannel != COLOR_CHANNEL_P1 &&
+            trigger.colorChannel != COLOR_CHANNEL_P2 &&
+            trigger.colorChannel != COLOR_CHANNEL_LBG &&
+            usedColorChannels.contains(trigger.colorChannel)
+        ) {
+            blendStates[trigger.colorChannel] = trigger.blending;
+        }
+    }
+    
+    predictedObjectBlendStates.insert(blendStates);
+
+    log::info("Predicted {} unique object blending states", predictedObjectBlendStates.size());
+}
+
 void Renderer::fetchBlendingStates() {
-    for (int i = 0; i < colorChannelsIsBlending.size(); i++) {
-        auto vec = layer->m_effectManager->m_colorActionVector[i];
-        colorChannelsIsBlending[i] = vec ? vec->m_blending : false;
+    std::fill(colorChannelsIsBlending.begin(), colorChannelsIsBlending.end(), false);
+
+    for (i32 i = 0; i < colorChannelsIsBlending.size(); i++) {
+        auto action = layer->m_effectManager->m_colorActionVector[i];
+
+        if (action && action->m_blending && usedColorChannels.contains(i))
+            colorChannelsIsBlending[i] = true;
     }
 
     colorChannelsIsBlending[COLOR_CHANNEL_P1]  = true;

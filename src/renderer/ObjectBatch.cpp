@@ -235,6 +235,12 @@ void ObjectBatch::finishWriting() {
     verticies.clear();
     // indicies.clear();
     inputSprites.clear();
+
+    for (auto blendStates : renderer.getPredictedObjectBlendStates())
+        workGroupScheduler.fetchSortedBatchForBlendStates(blendStates);
+
+    workGroupScheduler.waitForJobs();
+    workGroupScheduler.generateAllBuffers();
 }
 
 void ObjectBatch::draw(const LayerKey& layer) {

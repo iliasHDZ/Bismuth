@@ -51,6 +51,8 @@ private:
 
     void bindCullingComputeShaderBuffers();
 
+    void predictBlendingStates();
+
     void fetchBlendingStates();
 
     friend class FinishNode;
@@ -113,7 +115,9 @@ public:
 
     inline GroupManager& getGroupManager() { return groupManager; }
 
-    inline const ColorChannelBlendStates& getColorChannelBlendStates() { return colorChannelsIsBlending; }
+    inline const ColorChannelBlendStates& getColorChannelBlendStates() const { return colorChannelsIsBlending; }
+
+    inline const std::set<ColorChannelBlendStates>& getPredictedObjectBlendStates() const { return predictedObjectBlendStates; }
     
     inline TriggerStatistics& getTriggerStatistics() {
         if (!triggerStatistics) triggerStatistics = TriggerStatistics {};
@@ -147,6 +151,8 @@ private:
     bool debugToolsEnabled = false;
     bool disableObjectPulse = false;
 
+    std::set<i32> usedColorChannels;
+
     std::map<std::string, std::string> debugTextEntries;
 
     u64 rendererStartTime = 0;
@@ -161,6 +167,8 @@ private:
     float fpsUpdateTimer = 0.0f;
 
     cocos2d::CCTexture2D* spriteSheets[(i32)SpriteSheet::COUNT] = { nullptr };
+
+    std::set<ColorChannelBlendStates> predictedObjectBlendStates;
 
     ColorChannelBlendStates colorChannelsIsBlending;
 

@@ -196,7 +196,9 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
 
             renderer->getGroupManager().moveGroup(groupId, node->m_unk038, node->m_unk040);
 
-            if (renderer->useOptimizations()) {
+            // bool cond = groupId == 8;
+
+            if (renderer->useOptimizations()/* && !cond*/) {
                 auto objects = renderer->getGroupManager().getVanillaRotateGroup(groupId);
                 objectsMoved += objects.size();
 

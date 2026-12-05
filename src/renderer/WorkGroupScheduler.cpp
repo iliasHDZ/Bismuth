@@ -2,43 +2,50 @@
 #include "Renderer.hpp"
 #include "../cl.hpp"
 
+void SortedObjectBatch::generateBuffers() {
+    if (haveBuffersBeenCreated)
+        return;
+    
+    spriteRemapBuffer = Buffer::createStaticDraw(
+        "SpriteRemapBuffer",
+        inputSpriteIndicies.data(),
+        inputSpriteIndicies.size() * sizeof(u32)
+    );
+
+    if (!spriteRemapBuffer)
+        return;
+
+    workGroupBuffer = Buffer::createStaticDraw(
+        "WorkGroupBuffer",
+        workGroups.data(),
+        workGroups.size() * sizeof(WorkGroup)
+    );
+
+    if (!workGroupBuffer)
+        return;
+
+    drawCommandBuffer = Buffer::createGPUExclusive(
+        "DrawCommandBuffer",
+        workGroups.size() * sizeof(DrawCommand)
+    );
+
+    if (!drawCommandBuffer)
+        return; // FIXME: Make sure that this shows an error and exits the level
+
+    drawCommandBuffer->write(drawCommands.data(), drawCommandBuffer->getSize());
+
+    preCulledSpritesBuffer->flushAllAndUnmap();
+
+    inputSpriteIndicies.clear();
+    workGroups.clear();
+    drawCommands.clear();
+
+    haveBuffersBeenCreated = true;
+}
+
 void SortedObjectBatch::bindBuffers() {
-    if (!haveBuffersBeenCreated) {
-        spriteRemapBuffer = Buffer::createStaticDraw(
-            "SpriteRemapBuffer",
-            inputSpriteIndicies.data(),
-            inputSpriteIndicies.size() * sizeof(u32)
-        );
-
-        if (!spriteRemapBuffer)
-            return;
-
-        workGroupBuffer = Buffer::createStaticDraw(
-            "WorkGroupBuffer",
-            workGroups.data(),
-            workGroups.size() * sizeof(WorkGroup)
-        );
-
-        if (!workGroupBuffer)
-            return;
-
-        drawCommandBuffer = Buffer::createGPUExclusive(
-            "DrawCommandBuffer",
-            workGroups.size() * sizeof(DrawCommand)
-        );
-
-        if (!drawCommandBuffer)
-            return; // FIXME: Make sure that this shows an error and exits the level
-
-        drawCommandBuffer->write(drawCommands.data(), drawCommandBuffer->getSize());
-
-        preCulledSpritesBuffer->flushAllAndUnmap();
-
-        inputSpriteIndicies.clear();
-        workGroups.clear();
-        drawCommands.clear();
-        haveBuffersBeenCreated = true;
-    }
+    if (!haveBuffersBeenCreated)
+        generateBuffers();
 
     spriteRemapBuffer->bindAsStorageBuffer(SPRITE_REMAP_BUFFER_BINDING);
     workGroupBuffer->bindAsStorageBuffer(WORK_GROUP_BUFFER_BINDING);
@@ -157,13 +164,20 @@ void WorkGroupScheduler::GenerationJob::generateSortedBatchForBlendStates() {
     {
         std::scoped_lock lock(scheduler.mutex);
         spriteCount = scheduler.spriteEntries.size();
-        loadAndSortSprites(scheduler.spriteEntries);
+        loadSprites(scheduler.spriteEntries);
 
         if (spriteCount <= 0) {
             scheduler.sortedBatchesPerBlendStates[blendStates] = nullptr;
             scheduler.finishedGenerationJobs.insert(this);
             return;
         }
+    }
+
+    for (auto& [key, layer] : sortedSpriteLayers) {
+        std::sort(layer.begin(), layer.end(), [](const SpriteEntry* a, const SpriteEntry* b) {
+            if (a->zOrder == b->zOrder) return a->entryIndex < b->entryIndex;
+            return a->zOrder < b->zOrder;
+        });
     }
 
     inputSpriteIndicies.clear();
@@ -228,19 +242,12 @@ void WorkGroupScheduler::GenerationJob::generateSortedBatchForBlendStates() {
     }
 }
 
-void WorkGroupScheduler::GenerationJob::loadAndSortSprites(const std::vector<SpriteEntry>& sprites) {
+void WorkGroupScheduler::GenerationJob::loadSprites(const std::vector<SpriteEntry>& sprites) {
     sortedSpriteLayers.clear();
 
     for (auto& sprite : sprites) {
         auto key = sprite.getFullLayerKey(blendStates);
         sortedSpriteLayers[key].push_back(&sprite);
-    }
-
-    for (auto& [key, layer] : sortedSpriteLayers) {
-        std::sort(layer.begin(), layer.end(), [](const SpriteEntry* a, const SpriteEntry* b) {
-            if (a->zOrder == b->zOrder) return a->entryIndex < b->entryIndex;
-            return a->zOrder < b->zOrder;
-        });
     }
 }
 

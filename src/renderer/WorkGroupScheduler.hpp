@@ -32,6 +32,8 @@ struct SortedObjectBatch {
     std::vector<WorkGroup> workGroups;
     std::vector<DrawCommand> drawCommands;
 
+    void generateBuffers();
+
     void bindBuffers();
 };
 
@@ -58,6 +60,11 @@ public:
         for (auto& [k, job] : currentGenerationJobs)
             if (job->thread.joinable())
                 job->thread.join();
+    }
+
+    inline void generateAllBuffers() {
+        for (auto& [states, batch] : sortedBatchesPerBlendStates)
+            batch->generateBuffers();
     }
 
 private:
@@ -118,7 +125,7 @@ private:
 
         void generateSortedBatchForBlendStates();
 
-        void loadAndSortSprites(const std::vector<SpriteEntry>& sprites);
+        void loadSprites(const std::vector<SpriteEntry>& sprites);
 
         void generateWorkGroupsForLayer(
             LayerKey layerKey,
