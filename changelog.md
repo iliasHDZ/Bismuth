@@ -1,3 +1,7 @@
+## 1.1.1-alpha
+- Optimized scale trigger logic
+- Fixed lag frames caused by blending changes by predicting them
+
 ## 1.1.0-alpha
 - Added scale trigger support
 - Fixed scaling keyframes
