@@ -277,6 +277,8 @@ void ObjectBatch::draw(const LayerKey& layer) {
         range.count,
         sizeof(DrawCommand)
     );
+
+    glMemoryBarrier(GL_ALL_BARRIER_BITS);
 }
 
 void ObjectBatch::predraw() {

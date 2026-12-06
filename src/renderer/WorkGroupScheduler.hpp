@@ -63,6 +63,7 @@ public:
     }
 
     inline void generateAllBuffers() {
+        std::scoped_lock _(mutex);
         for (auto& [states, batch] : sortedBatchesPerBlendStates)
             batch->generateBuffers();
     }
