@@ -38,11 +38,11 @@ void decomp_GJBaseGameLayer::processMoveActions() {
         int groupId = node->getTag();
         CCArray* objects = getStaticGroup(groupId);
         if (objects)
-            moveObjects(objects, node->m_unk038, node->m_unk040, node->m_uIndexInArray == 13); // index in array thing is unused
+            moveObjects(objects, node->m_moveX, node->m_moveY, node->m_uIndexInArray == 13); // index in array thing is unused
 
         objects = getOptimizedGroup(groupId);
         if (objects)
-            moveObjects(objects, node->m_unk090, node->m_unk098, node->m_uIndexInArray == 13); // index in array thing is unused
+            moveObjects(objects, node->m_optimizedMoveX, node->m_optimizedMoveY, node->m_uIndexInArray == 13); // index in array thing is unused
     }
 }
 
@@ -56,11 +56,11 @@ void decomp_GJBaseGameLayer::processRotationActions() {
 
     for (auto& [_, gcos] : m_effectManager->m_unkMap5c8) {
         for (auto gco : gcos)
-            gco->m_unkInt204 = m_gameState.m_commandIndex;
+            gco->m_stepStamp = m_gameState.m_commandIndex;
     }
 
     for (auto gco : m_effectManager->m_unkVector5b0) {
-        if (gco->m_unkInt204 != m_gameState.m_commandIndex)
+        if (gco->m_stepStamp != m_gameState.m_commandIndex)
             continue;
 
         if (gco->m_someInterpValue1RelatedFalse)
@@ -195,13 +195,13 @@ void decomp_GJBaseGameLayer::optimized_processRotationActions() {
 
     for (auto& [_, gcos] : m_effectManager->m_unkMap5c8) {
         for (auto gco : gcos)
-            gco->m_unkInt204 = m_gameState.m_commandIndex;
+            gco->m_stepStamp = m_gameState.m_commandIndex;
     }
 
     i32 objectsRotated = 0;
 
     for (auto gco : m_effectManager->m_unkVector5b0) {
-        if (gco->m_unkInt204 != m_gameState.m_commandIndex)
+        if (gco->m_stepStamp != m_gameState.m_commandIndex)
             continue;
 
         if (gco->m_someInterpValue1RelatedFalse)
@@ -368,11 +368,11 @@ void decomp_GJBaseGameLayer::processFollowActions() {
             followObject->dirtifyObjectRect();
         }
 
-        node->m_unk038 = (followObject->m_positionX - lastPosX) * node->m_unk080;
-        node->m_unk040 = (followObject->m_positionY - lastPosY) * node->m_unk088;
+        node->m_moveX = (followObject->m_positionX - lastPosX) * node->m_followModX;
+        node->m_moveY = (followObject->m_positionY - lastPosY) * node->m_followModY;
 
-        bool isMoveX = node->m_unk038 != 0.0f;
-        bool isMoveY = node->m_unk040 != 0.0f;
+        bool isMoveX = node->m_moveX != 0.0f;
+        bool isMoveY = node->m_moveY != 0.0f;
 
         if (
             isMoveX ||
@@ -383,8 +383,8 @@ void decomp_GJBaseGameLayer::processFollowActions() {
         ) {
             GroupCommandObject2* gco = node->m_groupObject;
             if (gco) {
-                gco->m_currentXOffset += node->m_unk038;
-                gco->m_currentYOffset += node->m_unk040;
+                gco->m_currentXOffset += node->m_moveX;
+                gco->m_currentYOffset += node->m_moveY;
             }
 
             m_effectManager->setFollowing(node->getTag(), node->m_unk074, isMoveX || isMoveY);
@@ -402,10 +402,10 @@ void decomp_GJBaseGameLayer::processFollowActions() {
                 }
 
                 if (isMoveY)
-                    object->m_positionY += node->m_unk040;
+                    object->m_positionY += node->m_moveY;
                 object->dirtifyObjectPos();
                 if (isMoveX)
-                    object->m_positionX += node->m_unk038;
+                    object->m_positionX += node->m_moveX;
 
                 updateObjectSection(object);
             }
@@ -433,11 +433,11 @@ void decomp_GJBaseGameLayer::optimized_processFollowActions() {
             followObject->dirtifyObjectRect();
         }
 
-        node->m_unk038 = (followObject->m_positionX - lastPosX) * node->m_unk080;
-        node->m_unk040 = (followObject->m_positionY - lastPosY) * node->m_unk088;
+        node->m_moveX = (followObject->m_positionX - lastPosX) * node->m_followModX;
+        node->m_moveY = (followObject->m_positionY - lastPosY) * node->m_followModX;
 
-        bool isMoveX = node->m_unk038 != 0.0f;
-        bool isMoveY = node->m_unk040 != 0.0f;
+        bool isMoveX = node->m_moveX != 0.0f;
+        bool isMoveY = node->m_moveY != 0.0f;
 
         if (
             isMoveX ||
@@ -448,8 +448,8 @@ void decomp_GJBaseGameLayer::optimized_processFollowActions() {
         ) {
             GroupCommandObject2* gco = node->m_groupObject;
             if (gco) {
-                gco->m_currentXOffset += node->m_unk038;
-                gco->m_currentYOffset += node->m_unk040;
+                gco->m_currentXOffset += node->m_moveX;
+                gco->m_currentYOffset += node->m_moveY;
             }
 
             m_effectManager->setFollowing(node->getTag(), node->m_unk074, isMoveX || isMoveY);
@@ -458,7 +458,7 @@ void decomp_GJBaseGameLayer::optimized_processFollowActions() {
 
             auto renderer = Renderer::get();
 
-            renderer->getGroupManager().moveGroup(node->getTag(), node->m_unk038, node->m_unk040);
+            renderer->getGroupManager().moveGroup(node->getTag(), node->m_moveX, node->m_moveY);
 
             auto reducedTargetObjects = renderer->getGroupManager().getVanillaRotateGroup(node->getTag());
 
@@ -473,10 +473,10 @@ void decomp_GJBaseGameLayer::optimized_processFollowActions() {
                 }
 
                 if (isMoveY)
-                    object->m_positionY += node->m_unk040;
+                    object->m_positionY += node->m_moveY;
                 object->dirtifyObjectPos();
                 if (isMoveX)
-                    object->m_positionX += node->m_unk038;
+                    object->m_positionX += node->m_moveX;
 
                 updateObjectSection(object);
             }
@@ -498,7 +498,7 @@ void decomp_GJBaseGameLayer::processMoveActionsStep(float dt, bool visibleFrame)
     m_areaObjectsCount = 0;
 
     for (auto& action : m_gameState.m_dynamicMoveActions) {
-        auto node = m_effectManager->tryGetMoveCommandNode(action.m_gameObject1->m_targetGroupID);
+        auto node = m_effectManager->tryGetMoveCommandNode(action.m_trigger->m_targetGroupID);
         if (node) node->m_unk0d1 = false;
     }
 
