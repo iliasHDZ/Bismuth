@@ -194,7 +194,7 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
 
             int groupId = node->getTag();
 
-            renderer->getGroupManager().moveGroup(groupId, node->m_unk038, node->m_unk040);
+            renderer->getGroupManager().moveGroup(groupId, node->m_moveX, node->m_moveY);
 
             // bool cond = groupId == 8;
 
@@ -202,8 +202,8 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
                 auto objects = renderer->getGroupManager().getVanillaRotateGroup(groupId);
                 objectsMoved += objects.size();
 
-                float moveX = node->m_unk038;
-                float moveY = node->m_unk040;
+                float moveX = node->m_moveX;
+                float moveY = node->m_moveY;
 
                 for (auto object : objects) {
                     if (!object->m_isDecoration2 && object->m_unk4C4 != m_gameState.m_commandIndex) {
@@ -225,13 +225,13 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
             } else {
                 CCArray* objects = getStaticGroup(groupId);
                 if (objects) {
-                    moveObjects(objects, node->m_unk038, node->m_unk040, 0);
+                    moveObjects(objects, node->m_moveX, node->m_moveY, 0);
                     objectsMoved += objects->count();
                 }
 
                 objects = getOptimizedGroup(groupId);
                 if (objects) {
-                    moveObjects(objects, node->m_unk090, node->m_unk098, 0);
+                    moveObjects(objects, node->m_optimizedMoveX, node->m_optimizedMoveY, 0);
                     objectsMoved += objects->count();
                 }
             }
@@ -284,9 +284,9 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
 
                 if (it != m_effectManager->m_unkMap618.end()) {
                     if (staticGroup->count() != 0)
-                        extraMove = ccp(it->second->m_unk090, it->second->m_unk098);
+                        extraMove = ccp(it->second->m_optimizedMoveX, it->second->m_optimizedMoveY);
                     else
-                        extraMove = ccp(it->second->m_unk038, it->second->m_unk040);
+                        extraMove = ccp(it->second->m_moveX, it->second->m_moveY);
                 }
 
                 if (extraMove != ccp(0, 0))
@@ -377,8 +377,8 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
 
             double moveX = 0.0, moveY = 0.0;
             if (mainObject->m_unk4C4 == m_gameState.m_commandIndex) {
-                moveX = (mainObject->m_positionX - mainObject->m_lastPosition.x) * node->m_unk080; // followXMod
-                moveY = (mainObject->m_positionY - mainObject->m_lastPosition.y) * node->m_unk088; // followYMod
+                moveX = (mainObject->m_positionX - mainObject->m_lastPosition.x) * node->m_followModX; // followXMod
+                moveY = (mainObject->m_positionY - mainObject->m_lastPosition.y) * node->m_followModY; // followYMod
             }
 
             renderer->getGroupManager().moveGroup(targetGroupId, moveX, moveY);
