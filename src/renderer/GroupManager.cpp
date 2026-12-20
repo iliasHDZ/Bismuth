@@ -38,7 +38,7 @@ GroupCombination::GroupCombination(std::array<GroupID, 10>* groupIds, i32 count)
     this->count = count;
     if (count < 2)
         return;
-    std::sort(ids.data(), &ids[count]);
+    std::sort(ids.begin(), ids.begin() + count);
 }
 
 GroupCombination::GroupCombination(std::vector<GroupID> groupIds) {
@@ -48,7 +48,7 @@ GroupCombination::GroupCombination(std::vector<GroupID> groupIds) {
     std::sort(ids.begin(), ids.begin() + count);
 }
 
-void GroupCombination::removeGroupIdsNotInSet(const std::set<GroupID> maskSet) {
+void GroupCombination::removeGroupIdsNotInSet(const std::set<GroupID>& maskSet) {
     for (i32 i = 0; i < count; i++) {
         if (!maskSet.contains(ids[i]))
             ids[i] = 0;
@@ -79,8 +79,6 @@ GroupCombination::operator std::string() const {
 
 GroupManager::~GroupManager() {}
 
-static std::set<GameObject*> dobjects;
-
 void GroupManager::initWithObjects(cocos2d::CCArray* objects) {
     auto emptyGroupComb = GroupCombination(std::vector<GroupID>{});
     addGroupCombination(emptyGroupComb, 0);
@@ -95,8 +93,6 @@ void GroupManager::initWithObjects(cocos2d::CCArray* objects) {
         else if (alphaGroupId)
             alphaGroupIds.insert(alphaGroupId.value());
 
-        dobjects.insert(object);
-        
         GroupCombination comb = GroupCombination(object);
 
         if (groupCombinationIndicies.find(comb) == groupCombinationIndicies.end()) {
@@ -152,6 +148,9 @@ void GroupManager::initWithObjects(cocos2d::CCArray* objects) {
 
     isGroupToggledOn.resize(maxGroupId + 1, true);
 
+    // The mapped memory is not guaranteed to be initialized
+    resetGroupStates();
+
     fetchVanilaRotateGroups();
 }
     
@@ -159,7 +158,10 @@ GroupCombinationIndex GroupManager::getGroupCombinationIndexForObject(GameObject
     auto comb = GroupCombination(object);
 
     auto it = groupCombinationIndicies.find(comb);
-    assert(it != groupCombinationIndicies.end());
+    if (it == groupCombinationIndicies.end()) {
+        log::warn("Group combination not found for object, using the empty combination");
+        return 0;
+    }
     return it->second;
 }
 
@@ -168,7 +170,10 @@ GroupCombinationIndex GroupManager::getTransformCombinationIndexForObject(GameOb
     comb.removeGroupIdsNotInSet(transformGroupIds);
 
     auto it = transformCombinationIndicies.find(comb);
-    assert(it != transformCombinationIndicies.end());
+    if (it == transformCombinationIndicies.end()) {
+        log::warn("Transform combination not found for object, using the empty combination");
+        return 0;
+    }
 
     return it->second;
 }
@@ -176,7 +181,10 @@ GroupCombinationIndex GroupManager::getTransformCombinationIndexForObject(GameOb
 void GroupManager::fetchVanilaRotateGroups() {
     PlayLayer* layer = renderer.getPlayLayer();
 
-    vanillaRotateGroups.resize(std::max(layer->m_staticGroups.size(), layer->m_optimizedGroups.size()));
+    vanillaRotateGroups.resize(std::max<usize>(
+        std::max<usize>(layer->m_staticGroups.size(), layer->m_optimizedGroups.size()),
+        (usize)maxGroupId + 1
+    ));
 
     for (GroupID id = 1; id <= maxGroupId; id++) {
         CCArray* group = layer->getGroup(id);
@@ -195,8 +203,11 @@ void GroupManager::fetchVanilaRotateGroups() {
     for (GroupID id = 1; id < vanillaRotateGroups.size(); id++) {
         GameObject* mainObject = layer->tryGetMainObject(id);
         if (mainObject) {
-            for (usize i = 0; i < mainObject->m_groupCount; i++)
-                vanillaRotateGroups[mainObject->m_groups->at(i)].insert(mainObject);
+            for (usize i = 0; i < mainObject->m_groupCount; i++) {
+                usize groupId = mainObject->m_groups->at(i);
+                if (groupId < vanillaRotateGroups.size())
+                    vanillaRotateGroups[groupId].insert(mainObject);
+            }
         }
     }
 }
@@ -446,10 +457,14 @@ void GroupManager::updatePulseEntries() {
         const auto& comb = groupCombinations[groupCombIndex];
 
         for (GroupID gid : comb.getSpan()) {
-            if (!effectManager->m_unkVector2f0[gid])
+            if (gid >= effectManager->m_unkVector2f0.size() || !effectManager->m_unkVector2f0[gid])
                 continue;
 
-            const auto& pulseActions = effectManager->m_pulseEffectMap[gid];
+            auto actionsIt = effectManager->m_pulseEffectMap.find(gid);
+            if (actionsIt == effectManager->m_pulseEffectMap.end())
+                continue;
+
+            const auto& pulseActions = actionsIt->second;
 
             for (const auto& action : pulseActions) {
                 if (

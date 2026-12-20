@@ -13,8 +13,10 @@ Buffer::~Buffer() {
 }
 
 void Buffer::read(void* data, usize size, usize offset) {
-    assert(data != nullptr);
-    assert((offset + size) <= this->size);
+    if (data == nullptr || (offset + size) > this->size) {
+        log::error("Buffer '{}': invalid read (offset={}, size={}, bufferSize={})", name, offset, size, this->size);
+        return;
+    }
 
     i32 previouslyBoundBuffer;
     glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &previouslyBoundBuffer);
@@ -26,8 +28,10 @@ void Buffer::read(void* data, usize size, usize offset) {
 }
 
 void Buffer::write(void* data, usize size, usize offset) {
-    assert(data != nullptr);
-    assert((offset + size) <= this->size);
+    if (data == nullptr || (offset + size) > this->size) {
+        log::error("Buffer '{}': invalid write (offset={}, size={}, bufferSize={})", name, offset, size, this->size);
+        return;
+    }
 
     i32 previouslyBoundBuffer;
     glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &previouslyBoundBuffer);

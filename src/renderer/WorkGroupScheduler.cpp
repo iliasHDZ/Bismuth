@@ -64,6 +64,10 @@ WorkGroupScheduler::WorkGroupScheduler() {
 }
 
 WorkGroupScheduler::~WorkGroupScheduler() {
+    // Worker threads use the mutex and maps of this class, so they must be
+    // finished before any member gets destroyed.
+    waitForJobs();
+
     if (thread.joinable())
         thread.join();
 }

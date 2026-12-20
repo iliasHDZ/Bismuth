@@ -77,7 +77,7 @@ void processSprite(uint preCulledSpriteIndex) {
     }
 
     //// CALCULATE OBJECT COLOR ////
-    uint colorChannel;
+    uint colorChannel = object.baseColorChannelId;
 
     spriteType = sprite.spriteType;
 

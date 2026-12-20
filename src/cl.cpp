@@ -170,7 +170,8 @@ isize getGPUCoreCount() {
     if (isAMDGPU() || isQualcommGPU())
         return -1;
 
-    if (strcmp((const char*)glGetString(GL_VENDOR), "Microsoft Corporation") == 0)
+    const char* vendor = (const char*)glGetString(GL_VENDOR);
+    if (!vendor || strcmp(vendor, "Microsoft Corporation") == 0)
         return -1;
 
     if (fetchFailed)
